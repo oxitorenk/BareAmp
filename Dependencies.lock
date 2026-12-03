@@ -16,7 +16,11 @@
       "name": "NeuralAmpModelerCore",
       "upstream": "https://github.com/sdatkinson/NeuralAmpModelerCore",
       "commit": "d3189ed482ded880c128bf312941266c4fa5ceec",
-      "plannedPaths": ["NAM/"],
+      "usedPaths": ["NAM/"],
+      "archive": {
+        "url": "https://codeload.github.com/sdatkinson/NeuralAmpModelerCore/tar.gz/d3189ed482ded880c128bf312941266c4fa5ceec",
+        "sha256": "6a77603c5b65db709fd8ece1b7b694cf0dc24049f4969d60a07a9278e9ffa915"
+      },
       "license": "MIT",
       "notices": ["NAM-Core-MIT.txt"],
       "localModifications": [],
@@ -27,7 +31,11 @@
       "upstream": "https://gitlab.com/libeigen/eigen",
       "commit": "bc3b39870ecb690a623a3f49149a358b95c5781d",
       "parentPath": "NeuralAmpModelerCore:Dependencies/eigen",
-      "plannedPaths": ["Eigen/"],
+      "usedPaths": ["Eigen/"],
+      "archive": {
+        "url": "https://gitlab.com/libeigen/eigen/-/archive/bc3b39870ecb690a623a3f49149a358b95c5781d/eigen-bc3b39870ecb690a623a3f49149a358b95c5781d.tar.gz",
+        "sha256": "5f6557d1aca6e959a4b955c55f2935261fd30de59c0c79e35bc6d5cbe1de22d1"
+      },
       "license": "Primarily MPL-2.0, with file-specific permissive notices",
       "notices": ["Eigen-MPL-2.0.txt", "Eigen-BSD.txt", "Eigen-MINPACK.txt", "Eigen-Apache-2.0.txt"],
       "localModifications": [],
@@ -37,7 +45,7 @@
       "name": "nlohmann/json as vendored by NAM",
       "upstream": "https://github.com/sdatkinson/NeuralAmpModelerCore",
       "commit": "d3189ed482ded880c128bf312941266c4fa5ceec",
-      "plannedPaths": ["Dependencies/nlohmann/json.hpp"],
+      "usedPaths": ["Dependencies/nlohmann/json.hpp"],
       "license": "MIT",
       "notices": ["nlohmann-json-MIT.txt"],
       "localModifications": [],
