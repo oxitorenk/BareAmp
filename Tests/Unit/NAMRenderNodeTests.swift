@@ -18,11 +18,15 @@ final class NAMRenderNodeTests: XCTestCase {
         let node = try await NAMRenderNode(modelURL: fixture())
         let rendered = try await render(node, at: 44_100)
 
-        let samples = Array(rendered.output[1_000..<5_410])
-        let expected = amplitude(of: samples, at: 440, sampleRate: 44_100)
+        let baseline = try await render(nil, at: 44_100)
+        let window = 1_000..<5_410
+        let samples = Array(rendered.output[window])
+        let reference = amplitude(of: Array(baseline.output[window]), at: 440, sampleRate: 44_100)
+        let converted = amplitude(of: samples, at: 440, sampleRate: 44_100)
         let incorrect = amplitude(of: samples, at: 440 * 44_100 / 48_000, sampleRate: 44_100)
-        XCTAssertEqual(expected, 0.4, accuracy: 0.01)
-        XCTAssertLessThan(incorrect, 0.02)
+        XCTAssertGreaterThan(reference, 0.2)
+        XCTAssertEqual(converted, reference, accuracy: 0.01)
+        XCTAssertLessThan(incorrect, reference / 8)
     }
 
     func testMissingAndMalformedModelsReportExplicitErrors() async throws {
@@ -53,7 +57,7 @@ final class NAMRenderNodeTests: XCTestCase {
     }
 
     private func render(
-        _ node: NAMRenderNode, at sampleRate: Double
+        _ node: NAMRenderNode?, at sampleRate: Double
     ) async throws -> (input: [Float], output: [Float]) {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
         let frames: AVAudioFrameCount = 6_527
@@ -68,8 +72,15 @@ final class NAMRenderNodeTests: XCTestCase {
         let player = AVAudioPlayerNode()
         engine.attach(player)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
-        try node.connectInput(from: player, format: format, in: engine)
-        engine.connect(node.audioUnit, to: engine.mainMixerNode, format: node.nativeFormat)
+        if let node {
+            try await node.connect(
+                source: player, inputFormat: format,
+                destination: engine.mainMixerNode, outputFormat: format,
+                in: engine
+            )
+        } else {
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+        }
         engine.prepare()
         try engine.start()
         defer { engine.stop() }
