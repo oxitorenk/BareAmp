@@ -6,5 +6,6 @@ final class AppLaunchTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["app-title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Twin Clean model unavailable"].exists)
     }
 }

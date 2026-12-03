@@ -19,30 +19,18 @@ fi
 mkdir -p "$private_directory"
 python3 - "$source_file" "$destination" <<'PY'
 import hashlib
-import json
-import math
 import sys
 from pathlib import Path
 
 source, destination = map(Path, sys.argv[1:])
-try:
-    data = source.read_bytes()
-    model = json.loads(data)
-    architecture = model["architecture"]
-    rate = model["sample_rate"]
-    layers = model["config"]["layers"]
-    if (architecture != "WaveNet" or len(layers) != 1
-            or layers[0]["channels"] != 8 or layers[0]["bottleneck"] != 8
-            or not model["weights"]):
-        raise ValueError("expected an A2-Full WaveNet capture")
-    if type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0:
-        raise ValueError("expected a positive sample rate")
-except (OSError, KeyError, TypeError, ValueError) as error:
-    sys.exit(f"error: Twin Clean model unavailable ({error})")
+expected = "72f5bbb3c92ded38f2306c4888f1d4128ac391d7f4cc1dab24f3ccad8310ba7a"
+data = source.read_bytes()
+digest = hashlib.sha256(data).hexdigest()
+if digest != expected:
+    sys.exit(f"error: Twin Clean model unavailable (CLEAN SM57 SHA-256 mismatch: {digest})")
 
-# The exact CLEAN variant must come from the official download; shape alone cannot establish provenance.
 destination.write_bytes(data)
-print("Twin CLEAN SM57 private model")
-print(f"Architecture {architecture}, A2-Full shape, sample rate {rate:g} Hz")
-print(f"SHA-256 {hashlib.sha256(data).hexdigest()}")
+print("Auto Guitar Rig Twin CLEAN SM57 private model")
+print("Architecture SlimmableContainer (A2-Lite and A2-Full WaveNet), sample rate 48000 Hz")
+print(f"SHA-256 {digest}")
 PY
