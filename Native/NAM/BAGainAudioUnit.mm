@@ -3,20 +3,66 @@
 #import <AudioToolbox/AUAudioUnitImplementation.h>
 #import <AVFoundation/AVFoundation.h>
 
+#include "NoiseGate.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace {
 
 static_assert(std::atomic<float>::is_always_lock_free);
+static_assert(std::atomic<uint64_t>::is_always_lock_free);
+
+constexpr uint64_t gateEnabledBit = 1ULL << 63;
+constexpr uint64_t gateGenerationMask = 0x7fffffffULL << 32;
+
+struct GateRenderState {
+    bareamp::NoiseGate processor;
+    bareamp::NoiseGate::Params params;
+    std::atomic<uint64_t> command{0};
+    uint64_t appliedCommand = 0;
+
+    // The main actor is the only writer. Publish the threshold and reset generation together.
+    void set(bool enabled, float thresholdDB)
+    {
+        const auto previous = command.load(std::memory_order_relaxed);
+        auto generation = previous & gateGenerationMask;
+        if (enabled && !(previous & gateEnabledBit)) {
+            generation = (generation + (1ULL << 32)) & gateGenerationMask;
+        }
+        command.store(generation | (enabled ? gateEnabledBit : 0)
+            | std::bit_cast<uint32_t>(thresholdDB), std::memory_order_relaxed);
+    }
+
+    void prepare(double sampleRate)
+    {
+        processor.prepare(sampleRate);
+        appliedCommand = 0;
+    }
+
+    void process(float* const* output, int channels, int frames)
+    {
+        const auto current = command.load(std::memory_order_relaxed);
+        if (!(current & gateEnabledBit)) return;
+        if ((current ^ appliedCommand) & gateGenerationMask) processor.reset();
+        if (current != appliedCommand) {
+            params.thresholdDb = std::bit_cast<float>(static_cast<uint32_t>(current));
+            processor.setParams(params);
+            appliedCommand = current;
+        }
+        processor.process(output, channels, frames);
+    }
+};
 
 struct GainRenderState {
     std::array<std::vector<float>, 2> input, output;
     std::atomic<float> target{1};
     std::atomic<float> peak{0};
+    GateRenderState gate;
     float gain = 1;
     float rampTarget = 1;
     float step = 0;
@@ -84,6 +130,11 @@ bool supportsFormat(AVAudioFormat *format)
 - (float)targetGain { return _state.target.load(std::memory_order_relaxed); }
 - (void)setTargetGain:(float)gain { _state.target.store(gain, std::memory_order_relaxed); }
 
+- (void)setGateEnabled:(BOOL)enabled thresholdDB:(float)thresholdDB
+{
+    _state.gate.set(enabled, thresholdDB);
+}
+
 - (float)peakDecibels
 {
     return 20 * std::log10(std::max(0.001f, _state.peak.load(std::memory_order_relaxed)));
@@ -105,6 +156,7 @@ bool supportsFormat(AVAudioFormat *format)
 
     _state.channels = format.channelCount;
     _state.sampleRate = format.sampleRate;
+    _state.gate.prepare(format.sampleRate);
     _state.capacity = self.maximumFramesToRender;
     _state.rampFrames = std::max(1L, std::lround(format.sampleRate * 0.01));
     _state.gain = _state.rampTarget = self.targetGain;
@@ -181,6 +233,8 @@ bool supportsFormat(AVAudioFormat *format)
         const float release = std::exp(-6 * std::log(10.0) * frames / state->sampleRate);
         const float previous = state->peak.load(std::memory_order_relaxed);
         state->peak.store(std::max(peak, previous * release), std::memory_order_relaxed);
+        // The meter observes post-trim signal; only the samples sent to the amp are gated.
+        state->gate.process(destination, state->channels, frames);
         if (peak == 0) *flags |= kAudioUnitRenderAction_OutputIsSilence;
         else *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;
