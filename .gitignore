@@ -60,3 +60,15 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# BareAmp generated project and local inputs
+/BareAmp.xcodeproj/*
+!/BareAmp.xcodeproj/project.xcworkspace/
+/BareAmp.xcodeproj/project.xcworkspace/*
+!/BareAmp.xcodeproj/project.xcworkspace/xcshareddata/
+/BareAmp.xcodeproj/project.xcworkspace/xcshareddata/*
+!/BareAmp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+/BareAmp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!/BareAmp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+/Config/LocalSigning.xcconfig
+/LocalAssets/
