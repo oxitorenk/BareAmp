@@ -44,6 +44,7 @@ final class RigSession: ObservableObject {
     var rememberedInput: USBInputSelection { settings.usbInput }
     var isListeningRequested: Bool { settings.listeningEnabled == true }
     var inputLevel: Double { host.inputLevel }
+    var outputLevel: Double { host.outputLevel }
 
     func start() {
         guard !didStart else { return }

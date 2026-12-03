@@ -12,6 +12,10 @@ struct AudioUnitFailure: LocalizedError {
 final class USBInputGraph {
     private let selector: AVAudioUnit
     private let stereoOutput: AVAudioUnit
+    private let inputTrim: AVAudioUnit
+    private let outputTrim: AVAudioUnit
+    private let inputGain: BAGainAudioUnit
+    private let outputGain: BAGainAudioUnit
     private let inputFormat: AVAudioFormat
     private let inputMono: AVAudioFormat
     private let outputMono: AVAudioFormat
@@ -41,21 +45,33 @@ final class USBInputGraph {
         self.outputStereo = outputStereo
         selector = try await Self.makeMatrixMixer()
         stereoOutput = try await Self.makeMatrixMixer()
+        inputTrim = try await AVAudioUnit.instantiate(with: BAGainAudioUnit.registerGain())
+        outputTrim = try await AVAudioUnit.instantiate(with: BAGainAudioUnit.registerGain())
+        guard let inputGain = inputTrim.auAudioUnit as? BAGainAudioUnit,
+              let outputGain = outputTrim.auAudioUnit as? BAGainAudioUnit else {
+            throw AudioUnitFailure(operation: "Load gain units", status: kAudioUnitErr_FailedInitialization)
+        }
+        self.inputGain = inputGain
+        self.outputGain = outputGain
         try Task.checkCancellation()
     }
 
     func connect(in engine: AVAudioEngine, source: AVAudioNode) {
         engine.attach(selector)
         engine.attach(stereoOutput)
+        engine.attach(inputTrim)
+        engine.attach(outputTrim)
         engine.connect(source, to: selector, format: inputFormat)
+        engine.connect(selector, to: inputTrim, format: inputMono)
         if let runtime {
             runtime.attach(to: engine)
-            engine.connect(selector, to: runtime.inputNode, format: inputMono)
+            engine.connect(inputTrim, to: runtime.inputNode, format: inputMono)
             engine.connect(runtime.outputNode, to: stereoOutput, format: outputMono)
         } else {
-            engine.connect(selector, to: stereoOutput, format: inputMono)
+            engine.connect(inputTrim, to: stereoOutput, format: inputMono)
         }
-        engine.connect(stereoOutput, to: engine.mainMixerNode, format: outputStereo)
+        engine.connect(stereoOutput, to: outputTrim, format: outputStereo)
+        engine.connect(outputTrim, to: engine.mainMixerNode, format: outputStereo)
     }
 
     private func select(channel: Int) throws {
@@ -76,27 +92,22 @@ final class USBInputGraph {
         let gain: Float = runtime != nil || allowDryOutput ? 1 : 0
         try Self.setLevels([gain, gain, 1, 1, 1, 1], on: stereoOutput)
         try select(channel: channel)
-
-        var enabled: UInt32 = 1
-        let status = AudioUnitSetProperty(
-            selector.audioUnit, kAudioUnitProperty_MeteringMode, kAudioUnitScope_Output, 0,
-            &enabled, UInt32(MemoryLayout<UInt32>.size)
-        )
-        try Self.check(status, operation: "Enable USB input meter")
     }
 
-    var peakDecibels: Float {
-        var decibels: Float = -80
-        let status = AudioUnitGetParameter(
-            selector.audioUnit, kMatrixMixerParam_PostPeakHoldLevel, kAudioUnitScope_Output, 0, &decibels
-        )
-        return status == noErr && decibels.isFinite ? max(decibels, -80) : -80
+    func apply(_ settings: GlobalSettings) {
+        inputGain.targetGain = Float(pow(10, settings.inputGainDB / 20))
+        outputGain.targetGain = Float(pow(10, settings.outputGainDB / 20))
     }
+
+    var inputPeakDecibels: Float { inputGain.peakDecibels }
+    var outputPeakDecibels: Float { outputGain.peakDecibels }
 
     func disconnect(from engine: AVAudioEngine) {
         guard selector.engine === engine else { return }
+        engine.detach(outputTrim)
         engine.detach(stereoOutput)
         runtime?.detach(from: engine)
+        engine.detach(inputTrim)
         engine.detach(selector)
     }
 

@@ -71,9 +71,12 @@ final class AudioHost: AudioHosting {
         }
     }
 
-    var inputLevel: Double {
-        guard let graph = graphs.current else { return 0 }
-        return Double(min(max(graph.peakDecibels + 80, 0), 80)) / 80
+    var inputLevel: Double { meterLevel(graphs.current?.inputPeakDecibels) }
+    var outputLevel: Double { meterLevel(graphs.current?.outputPeakDecibels) }
+
+    private func meterLevel(_ decibels: Float?) -> Double {
+        guard engine.isRunning, case .active = state, let decibels else { return 0 }
+        return Double(min(max(decibels, -60), 0) + 60) / 60
     }
 
     func start(configuration: RigAudioConfiguration) {
@@ -121,7 +124,9 @@ final class AudioHost: AudioHosting {
     func apply(_ change: RigAudioChange) {
         switch change {
         case let .global(command):
-            configuration?.globals.apply(command)
+            guard configuration?.globals.apply(command) == true,
+                  let globals = configuration?.globals else { return }
+            graphs.current?.apply(globals)
         case let .ampParameter(address, value):
             configuration?.amp.values[address] = value
             graphs.current?.runtime?.setParameter(address, to: value)
@@ -294,6 +299,7 @@ final class AudioHost: AudioHosting {
     }
 
     private func run(_ graph: USBInputGraph, channel: Int) throws {
+        if let globals = configuration?.globals { graph.apply(globals) }
         graph.connect(in: engine, source: engine.inputNode)
         engine.prepare()
         try graph.prepare(channel: channel)

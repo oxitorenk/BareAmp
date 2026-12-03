@@ -282,6 +282,7 @@ private final class TestAudioHost: AudioHosting {
     private let updates = CurrentValueSubject<AudioHostState, Never>(.waitingForUSB)
     var stateUpdates: AnyPublisher<AudioHostState, Never> { updates.eraseToAnyPublisher() }
     let inputLevel = 0.0
+    let outputLevel = 0.0
     var starts: [RigAudioConfiguration] = []
     var selectedInputs: [USBInputSelection] = []
     var stops = 0

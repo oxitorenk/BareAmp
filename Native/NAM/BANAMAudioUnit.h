@@ -20,3 +20,5 @@ typedef NS_ENUM(NSInteger, BANAMQuality) {
 @end
 
 NS_ASSUME_NONNULL_END
+
+#import "BAGainAudioUnit.h"

@@ -39,10 +39,15 @@ struct AudioInputStatusView: View {
                         Text("Input \(channel)").tag(channel)
                     }
                 }
-                TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
-                    ProgressView(value: rig.inputLevel) {
-                        Text("Input level")
-                    }
+            }
+
+            trim("Input trim", value: rig.globals.inputGainDB, command: GlobalCommand.inputGainDB)
+            trim("Output trim", value: rig.globals.outputGainDB, command: GlobalCommand.outputGainDB)
+
+            TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
+                VStack(alignment: .leading) {
+                    ProgressView("Input level", value: rig.inputLevel)
+                    ProgressView("Output level", value: rig.outputLevel)
                 }
             }
 
@@ -60,6 +65,26 @@ struct AudioInputStatusView: View {
                         EmptyView()
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func trim(_ title: String, value: Double, command: @escaping (Double) -> GlobalCommand) -> some View {
+        if case let .number(_, range, step) = GlobalSettings.trim {
+            HStack {
+                Text(title)
+                Slider(
+                    value: Binding(get: { value }, set: { rig.setGlobal(command($0)) }),
+                    in: range, step: step
+                ) {
+                    Text(title)
+                } onEditingChanged: { editing in
+                    if !editing { rig.finishParameterEdit() }
+                }
+                Text(GlobalSettings.trim.displayText(for: .number(value)) ?? "")
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
             }
         }
     }
