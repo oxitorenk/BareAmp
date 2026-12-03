@@ -47,19 +47,21 @@ private struct RigRootView: View {
                 AudioInputStatusView(rig: rig)
                     .padding()
 
+                if !rig.hasSelectedModel {
+                    Text("Twin Clean model unavailable")
+                }
+
                 if let amp = rig.selectedAmp, case let .standard(groups) = amp.panel {
                     ForEach(groups.indices, id: \.self) { index in
                         let group = groups[index]
                         GroupBox(group.label) {
-                            ForEach(group.controls, id: \.address) { control in
-                                AmpParameterControl(rig: rig, control: control)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], alignment: .leading) {
+                                ForEach(group.controls, id: \.address) { control in
+                                    AmpParameterControl(rig: rig, control: control)
+                                }
                             }
                         }
                     }
-                }
-
-                if !rig.hasSelectedModel {
-                    Text("Twin Clean model unavailable")
                 }
             }
             .padding()
@@ -94,20 +96,24 @@ private struct AmpParameterControl: View {
                         rig.finishParameterEdit()
                     }
                 ))
+                .accessibilityIdentifier("toggle-\(address.blockID)-\(address.parameterID.rawValue)")
             case (let .number(_, range, step), let .number(number)):
-                HStack {
-                    Text(control.label)
-                    Slider(
-                        value: Binding(get: { number }, set: { rig.setAmpParameter(address, to: .number($0)) }),
-                        in: range, step: step
-                    ) {
-                        Text(control.label)
-                    } onEditingChanged: { editing in
-                        if !editing { rig.finishParameterEdit() }
-                    }
-                    Text(definition.displayText(for: value) ?? "")
-                        .monospacedDigit()
-                        .accessibilityHidden(true)
+                if case let .number(defaultValue)? = rig.selectedAmp?.blocks
+                    .first(where: { $0.id == address.blockID })?.initialValues[address.parameterID] {
+                    RotaryKnob(
+                        title: control.label,
+                        scale: RotaryScale(range: range, step: step, defaultValue: defaultValue),
+                        value: Binding(
+                            get: {
+                                if case let .number(value)? = rig.ampParameter(at: address) { return value }
+                                return number
+                            },
+                            set: { rig.setAmpParameter(address, to: .number($0)) }
+                        ),
+                        formatted: { definition.displayText(for: .number($0)) ?? "" },
+                        finishEdit: rig.finishParameterEdit
+                    )
+                    .accessibilityIdentifier("knob-\(address.blockID)-\(address.parameterID.rawValue)")
                 }
             default:
                 EmptyView()

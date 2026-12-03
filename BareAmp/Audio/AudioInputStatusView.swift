@@ -41,9 +41,7 @@ struct AudioInputStatusView: View {
                 }
             }
 
-            trim("Input trim", value: rig.globals.inputGainDB, command: GlobalCommand.inputGainDB)
-            gateControls
-            trim("Output trim", value: rig.globals.outputGainDB, command: GlobalCommand.outputGainDB)
+            GlobalKnobControls(rig: rig)
 
             TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
                 VStack(alignment: .leading) {
@@ -70,56 +68,4 @@ struct AudioInputStatusView: View {
         }
     }
 
-    @ViewBuilder
-    private var gateControls: some View {
-        if case let .number(_, range, step) = GlobalSettings.activeGate {
-            let threshold: Double? = if case let .thresholdDB(value) = rig.globals.gate { value } else { nil }
-            Toggle("Noise gate", isOn: Binding(
-                get: { threshold != nil },
-                set: { enabled in
-                    rig.setGlobal(.gate(enabled ? .thresholdDB(range.lowerBound) : .off))
-                    rig.finishParameterEdit()
-                }
-            ))
-            if let threshold {
-                HStack {
-                    Text("Gate threshold")
-                    Slider(
-                        value: Binding(
-                            get: { threshold },
-                            set: { rig.setGlobal(.gate(.thresholdDB($0))) }
-                        ),
-                        in: range, step: step
-                    ) {
-                        Text("Gate threshold")
-                    } onEditingChanged: { editing in
-                        if !editing { rig.finishParameterEdit() }
-                    }
-                    Text(GlobalSettings.activeGate.displayText(for: .number(threshold)) ?? "")
-                        .monospacedDigit()
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func trim(_ title: String, value: Double, command: @escaping (Double) -> GlobalCommand) -> some View {
-        if case let .number(_, range, step) = GlobalSettings.trim {
-            HStack {
-                Text(title)
-                Slider(
-                    value: Binding(get: { value }, set: { rig.setGlobal(command($0)) }),
-                    in: range, step: step
-                ) {
-                    Text(title)
-                } onEditingChanged: { editing in
-                    if !editing { rig.finishParameterEdit() }
-                }
-                Text(GlobalSettings.trim.displayText(for: .number(value)) ?? "")
-                    .monospacedDigit()
-                    .accessibilityHidden(true)
-            }
-        }
-    }
 }
