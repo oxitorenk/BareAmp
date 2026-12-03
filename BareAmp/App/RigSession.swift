@@ -34,6 +34,12 @@ final class RigSession: ObservableObject {
         settings.ampID.flatMap { catalog.amp(id: $0) }
     }
 
+    var hasSelectedModel: Bool {
+        guard let amp = selectedAmp,
+              let path = amp.blocks.first(where: { $0.kind == .nam })?.assetPath else { return false }
+        return AmpModelResource.url(for: amp, path: path) != nil
+    }
+
     var globals: GlobalSettings { settings.globals }
     var rememberedInput: USBInputSelection { settings.usbInput }
     var isListeningRequested: Bool { settings.listeningEnabled == true }
