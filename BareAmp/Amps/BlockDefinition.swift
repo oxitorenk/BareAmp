@@ -78,7 +78,7 @@ enum BlockKind {
     case ampVolume
 
     var parameters: [ParameterID: ParameterDefinition] {
-        let scale = ParameterDefinition.number(unit: .scale, range: 0...10, step: 0.1)
+        let scale = Self.knobScale
         let eq = ParameterDefinition.number(unit: .decibels, range: -12...12, step: 0.5)
 
         switch self {
@@ -93,6 +93,18 @@ enum BlockKind {
         case .ampVolume:
             return [.volume: scale]
         }
+    }
+
+    private static let knobScale = ParameterDefinition.number(unit: .scale, range: 0...10, step: 0.1)
+
+    // Volume and TS9 Level share this taper. The default scale value of 5 gives unity.
+    static func levelGain(for value: Double) -> Double? {
+        guard knobScale.accepts(.number(value)) else { return nil }
+        if value <= 5 {
+            let fraction = value / 5
+            return fraction * fraction
+        }
+        return pow(10, 2.4 * (value - 5) / 20)
     }
 
     var requiredAssetExtension: String? {
