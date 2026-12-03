@@ -1,18 +1,24 @@
 import SwiftUI
 
-struct GlobalKnobControls: View {
+enum GlobalKnobKind { case input, gate, output }
+
+struct GlobalKnobControl: View {
     @ObservedObject var rig: RigSession
+    let kind: GlobalKnobKind
+    let scale: CGFloat
 
     var body: some View {
         let defaults = GlobalSettings()
-        HStack(spacing: 16) {
+        switch kind {
+        case .input:
             trim("Input trim", id: "input", keyPath: \.inputGainDB,
                  defaultValue: defaults.inputGainDB, command: GlobalCommand.inputGainDB)
+        case .gate:
             gate
+        case .output:
             trim("Output trim", id: "output", keyPath: \.outputGainDB,
                  defaultValue: defaults.outputGainDB, command: GlobalCommand.outputGainDB)
         }
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -31,7 +37,7 @@ struct GlobalKnobControls: View {
                     set: { rig.setGlobal(.gate($0 == off ? .off : .thresholdDB($0))) }
                 ),
                 formatted: { $0 == off ? "Off" : spec.displayText(for: .number($0)) ?? "" },
-                finishEdit: rig.finishParameterEdit
+                finishEdit: rig.finishParameterEdit, stripScale: scale
             )
             .accessibilityIdentifier("knob-gate")
         }
@@ -54,7 +60,7 @@ struct GlobalKnobControls: View {
                 scale: RotaryScale(range: range, step: step, defaultValue: defaultValue),
                 value: Binding(get: { rig.globals[keyPath: keyPath] }, set: { rig.setGlobal(command($0)) }),
                 formatted: { spec.displayText(for: .number($0)) ?? "" },
-                finishEdit: rig.finishParameterEdit
+                finishEdit: rig.finishParameterEdit, stripScale: scale
             )
             .accessibilityIdentifier("knob-\(id)")
         }

@@ -3,7 +3,12 @@ import SwiftUI
 @main
 @MainActor
 struct BareAmpApp: App {
-    private let catalog = Result { try AmpCatalog.production() }
+    private let catalog = Result {
+        #if DEBUG
+        if let fixture = TopStripFixture.current { return try fixture.catalog() }
+        #endif
+        return try AmpCatalog.production()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -29,44 +34,43 @@ private struct RigRootView: View {
         #else
         let defaults = UserDefaults.standard
         #endif
+        let host: any AudioHosting
+        #if DEBUG
+        if let fixture = TopStripFixture.current { host = fixture.makeHost() }
+        else { host = AudioHost() }
+        #else
+        host = AudioHost()
+        #endif
         _rig = StateObject(wrappedValue: RigSession(
-            catalog: catalog, host: AudioHost(), store: SettingsStore(defaults: defaults)
+            catalog: catalog, host: host, store: SettingsStore(defaults: defaults)
         ))
     }
 
     var body: some View {
-        ScrollView {
-            VStack {
-                Text("BareAmp")
-                    .accessibilityIdentifier("app-title")
-
-                if let amp = rig.selectedAmp {
-                    Text(amp.name)
-                }
-
-                AudioInputStatusView(rig: rig)
-                    .padding()
-
-                if !rig.hasSelectedModel {
-                    Text("Twin Clean model unavailable")
-                }
-
-                if let amp = rig.selectedAmp, case let .standard(groups) = amp.panel {
-                    ForEach(groups.indices, id: \.self) { index in
-                        let group = groups[index]
-                        GroupBox(group.label) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], alignment: .leading) {
-                                ForEach(group.controls, id: \.address) { control in
-                                    AmpParameterControl(rig: rig, control: control)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 0) {
+                    TopStrip(rig: rig, width: geometry.size.width)
+                    VStack {
+                        AudioInputStatusView(rig: rig)
+                        if let amp = rig.selectedAmp, case let .standard(groups) = amp.panel {
+                            ForEach(groups.indices, id: \.self) { index in
+                                let group = groups[index]
+                                GroupBox(group.label) {
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], alignment: .leading) {
+                                        ForEach(group.controls, id: \.address) { control in
+                                            AmpParameterControl(rig: rig, control: control)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding()
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .padding()
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
         }
         .task { rig.start() }
         .onChange(of: scenePhase) { _, phase in

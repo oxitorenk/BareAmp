@@ -12,7 +12,8 @@ final class RotaryKnobTests: XCTestCase {
         XCTAssertEqual(input.value as? String, "0 dB")
         XCTAssertEqual(output.value as? String, "0 dB")
 
-        drag(gate, points: -140, velocity: .slow)
+        drag(gate, points: -70, velocity: .slow)
+        drag(gate, points: -70, velocity: .fast)
         XCTAssertEqual(gate.value as? String, "-20 dB")
         drag(gate, points: 140, velocity: .fast)
         XCTAssertEqual(gate.value as? String, "Off")
@@ -23,7 +24,7 @@ final class RotaryKnobTests: XCTestCase {
         XCTAssertEqual(gate.value as? String, "Off")
         drag(input, points: 140, velocity: .fast)
         XCTAssertEqual(input.value as? String, "-24 dB")
-        drag(output, points: -140, velocity: .fast)
+        drag(output, points: -75, velocity: .fast)
         XCTAssertEqual(output.value as? String, "24 dB")
 
         app.terminate()

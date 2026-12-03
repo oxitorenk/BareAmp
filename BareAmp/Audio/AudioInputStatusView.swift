@@ -5,67 +5,41 @@ struct AudioInputStatusView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            if let error = rig.ampSwitchError {
+                Text(error).accessibilityIdentifier("amp-switch-error")
+            }
             switch rig.state {
             case .stopped:
-                Text("USB input stopped")
+                Text("Listening stopped.")
             case .preparing:
                 ProgressView("Preparing audio")
             case .waitingForUSB:
-                Text("Waiting for USB input")
-            case let .waitingForUSBOutput(inputName):
-                Text("USB input: \(inputName)")
-                Text("Select a USB audio output in Control Center, then retry.")
+                Text("Connect a USB audio interface.")
+                if rig.isListeningRequested { retry }
+            case .waitingForUSBOutput:
+                Text("Select USB audio output in Control Center.")
+                if rig.isListeningRequested { retry }
             case .permissionDenied:
-                Text("Microphone access is required for USB instrument input.")
+                Text("Allow microphone access for instrument input.")
                 Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             case .interrupted:
-                Text("Audio interrupted")
+                Text("Audio interrupted.")
+                if rig.isListeningRequested { retry }
             case let .failed(message):
                 Text(message)
-            case let .active(route):
-                Text(route.inputName)
-                Text("\(route.inputChannels) inputs · \(Int(route.sampleRate)) Hz · \(Int((route.sampleRate * route.bufferDuration).rounded())) frames")
-                    .font(.caption)
-                Picker("USB input channel", selection: Binding(
-                    get: { route.selectedChannel },
-                    set: { rig.selectInputChannel($0) }
-                )) {
-                    ForEach(1...route.inputChannels, id: \.self) { channel in
-                        Text("Input \(channel)").tag(channel)
-                    }
-                }
-            }
-
-            GlobalKnobControls(rig: rig)
-
-            TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
-                VStack(alignment: .leading) {
-                    ProgressView("Input level", value: rig.inputLevel)
-                    ProgressView("Output level", value: rig.outputLevel)
-                }
-            }
-
-            HStack {
-                if rig.isListeningRequested {
-                    Button("Stop input", action: rig.stopListening)
-                } else {
-                    Button("Start input", action: rig.resumeListening)
-                }
-                if rig.isListeningRequested {
-                    switch rig.state {
-                    case .waitingForUSB, .waitingForUSBOutput, .failed, .interrupted:
-                        Button("Retry", action: rig.resumeListening)
-                    default:
-                        EmptyView()
-                    }
-                }
+                if rig.isListeningRequested { retry }
+            case .active:
+                EmptyView()
             }
         }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var retry: some View {
+        Button("Retry audio", action: rig.resumeListening)
+    }
 }
