@@ -25,6 +25,33 @@ final class PlayableRigTests: XCTestCase {
         XCTAssertGreaterThan(rendered.left.map(abs).max() ?? 0, 0.03)
     }
 
+    func testTwinDriveAndLevelReachTheNAMInput() async throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "test-only-linear-identity", withExtension: "nam"
+        ))
+        let enabled = ParameterAddress(blockID: "ts9", parameterID: .enabled)
+        let drive = ParameterAddress(blockID: "ts9", parameterID: .drive)
+        let level = ParameterAddress(blockID: "ts9", parameterID: .level)
+        let bypass = try await render(
+            definition: .twin, values: [:], at: 48_000, channel: 1, model: fixture
+        )
+        let difference = zip(bypass.left, bypass.selectedInput).map { abs($0 - $1) }.max()
+        XCTAssertLessThan(try XCTUnwrap(difference), 0.0001)
+
+        let driven = try await render(
+            definition: .twin, values: [enabled: .toggle(true), drive: .number(10)],
+            at: 48_000, channel: 1, model: fixture
+        )
+        let pedalEffect = zip(driven.left, bypass.left).map { abs($0 - $1) }.max()
+        XCTAssertGreaterThan(try XCTUnwrap(pedalEffect), 0.01)
+
+        let muted = try await render(
+            definition: .twin, values: [enabled: .toggle(true), drive: .number(10), level: .number(0)],
+            at: 48_000, channel: 1, model: fixture
+        )
+        XCTAssertTrue(muted.left.allSatisfy { abs($0) < 0.0001 })
+    }
+
     func testPrivateTwinChangesTheSignalAndFeedsBothOutputs() async throws {
         let twin = AmpDefinition.twin
         let model = AmpModelResource.url(for: twin, path: "twin-clean.nam")

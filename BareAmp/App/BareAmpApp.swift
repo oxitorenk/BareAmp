@@ -46,6 +46,11 @@ private struct RigRootView: View {
             AudioInputStatusView(rig: rig)
                 .padding()
 
+            if let drive = rig.selectedAmp?.blocks.first(where: { $0.kind == .ts9 }) {
+                TS9ControlsView(rig: rig, block: drive)
+                    .padding(.horizontal)
+            }
+
             if !rig.hasSelectedModel {
                 Text("Twin Clean model unavailable")
             }
@@ -56,6 +61,49 @@ private struct RigRootView: View {
             case .active: rig.appDidBecomeActive()
             case .background: rig.appDidEnterBackground()
             default: break
+            }
+        }
+    }
+}
+
+private struct TS9ControlsView: View {
+    @ObservedObject var rig: RigSession
+    let block: BlockDefinition
+
+    var body: some View {
+        GroupBox("TS-9") {
+            let enabled = ParameterAddress(blockID: block.id, parameterID: .enabled)
+            Toggle("Overdrive", isOn: Binding(
+                get: { rig.ampParameter(at: enabled) == .toggle(true) },
+                set: { value in
+                    rig.setAmpParameter(enabled, to: .toggle(value))
+                    rig.finishParameterEdit()
+                }
+            ))
+            slider(.drive, title: "Drive")
+            slider(.level, title: "Level")
+        }
+    }
+
+    @ViewBuilder
+    private func slider(_ id: ParameterID, title: String) -> some View {
+        let address = ParameterAddress(blockID: block.id, parameterID: id)
+        if let definition = block.kind.parameters[id],
+           case let .number(_, range, step) = definition,
+           case let .number(value)? = rig.ampParameter(at: address) {
+            HStack {
+                Text(title)
+                Slider(
+                    value: Binding(get: { value }, set: { rig.setAmpParameter(address, to: .number($0)) }),
+                    in: range, step: step
+                ) {
+                    Text(title)
+                } onEditingChanged: { editing in
+                    if !editing { rig.finishParameterEdit() }
+                }
+                Text(definition.displayText(for: .number(value)) ?? "")
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
             }
         }
     }
