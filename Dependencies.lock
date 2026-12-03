@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "scope": "Pins and notices for planned integrations. The project currently builds without third-party code. Each integration must record its actual imported files and modifications here.",
+  "scope": "Pins and notices for active and planned integrations. Each integration records its actual imported files and modifications here.",
   "sources": [
     {
       "name": "AudioKit",
       "upstream": "https://github.com/AudioKit/AudioKit",
       "commit": "c358c15fdcdd0e78c4b4988f5c532c7cfb5c2eeb",
-      "plannedPaths": ["Package.swift", "Package@swift-6.1.swift", "Sources/AudioKit/"],
+      "usedPaths": ["Package.swift", "Package@swift-6.1.swift", "Sources/AudioKit/"],
       "license": "MIT",
       "notices": ["AudioKit-MIT.txt"],
       "localModifications": [],
