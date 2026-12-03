@@ -1,11 +1,3 @@
-extension AmpCatalog {
-    static func production() throws -> AmpCatalog {
-        try AmpCatalog(amps: [
-            .twin
-        ])
-    }
-}
-
 extension AmpDefinition {
     static let twin = AmpDefinition(
         id: "twin",

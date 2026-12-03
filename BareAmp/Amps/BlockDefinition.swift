@@ -107,6 +107,18 @@ enum BlockKind {
 struct BlockDefinition {
     let id: String
     let kind: BlockKind
-    var assetPath: String? = nil
-    var initialValues: [ParameterID: ParameterValue] = [:]
+    let assetPath: String?
+    let initialValues: [ParameterID: ParameterValue]
+
+    init(
+        id: String,
+        kind: BlockKind,
+        assetPath: String? = nil,
+        initialValues: [ParameterID: ParameterValue] = [:]
+    ) {
+        self.id = id
+        self.kind = kind
+        self.assetPath = assetPath
+        self.initialValues = initialValues
+    }
 }

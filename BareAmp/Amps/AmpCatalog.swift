@@ -29,6 +29,12 @@ struct AmpCatalog {
         self.amps = amps
     }
 
+    static func production() throws -> AmpCatalog {
+        try AmpCatalog(amps: [
+            .twin
+        ])
+    }
+
     func amp(id: String) -> AmpDefinition? {
         amps.first { $0.id == id }
     }
