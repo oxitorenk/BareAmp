@@ -13,6 +13,9 @@ struct AudioInputStatusView: View {
                 ProgressView("Preparing audio")
             case .waitingForUSB:
                 Text("Waiting for USB input")
+            case let .waitingForUSBOutput(inputName):
+                Text("USB input: \(inputName)")
+                Text("Select a USB audio output in Control Center, then retry.")
             case .permissionDenied:
                 Text("Microphone access is required for USB instrument input.")
                 Button("Open Settings") {
@@ -51,7 +54,7 @@ struct AudioInputStatusView: View {
                 }
                 if rig.isListeningRequested {
                     switch rig.state {
-                    case .waitingForUSB, .failed, .interrupted:
+                    case .waitingForUSB, .waitingForUSBOutput, .failed, .interrupted:
                         Button("Retry", action: rig.resumeListening)
                     default:
                         EmptyView()

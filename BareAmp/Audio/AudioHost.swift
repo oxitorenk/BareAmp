@@ -40,7 +40,7 @@ final class AudioHost: AudioHosting {
             guard let value = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: value) else { return }
             switch reason {
-            case .newDeviceAvailable, .oldDeviceUnavailable, .routeConfigurationChange, .noSuitableRouteForCategory:
+            case .newDeviceAvailable, .oldDeviceUnavailable, .routeConfigurationChange, .noSuitableRouteForCategory, .override:
                 Task { @MainActor in self?.routeChanged(reason) }
             default:
                 break
@@ -145,6 +145,10 @@ final class AudioHost: AudioHosting {
                session.currentRoute.inputs.allSatisfy({ $0.portType != .usbAudio }) {
                 return
             }
+        case .waitingForUSBOutput:
+            if session.currentRoute.inputs.contains(where: { $0.portType == .usbAudio }), usbOutput == nil {
+                return
+            }
         case .active:
             if reason == .routeConfigurationChange,
                let context = liveContext, matches(context), engine.isRunning {
@@ -197,10 +201,12 @@ final class AudioHost: AudioHosting {
             if session.currentRoute.inputs.first?.uid != usb.uid {
                 try session.setPreferredInput(usb)
             }
-            guard session.currentRoute.inputs.first?.uid == usb.uid,
-                  let output = session.currentRoute.outputs.first,
-                  session.currentRoute.outputs.allSatisfy({ $0.portType == .usbAudio }) else {
+            guard session.currentRoute.inputs.first?.uid == usb.uid else {
                 state = .waitingForUSB
+                return
+            }
+            guard let output = usbOutput else {
+                state = .waitingForUSBOutput(inputName: usb.portName)
                 return
             }
 
@@ -294,10 +300,15 @@ final class AudioHost: AudioHosting {
         try engine.start()
     }
 
+    private var usbOutput: AVAudioSessionPortDescription? {
+        let outputs = session.currentRoute.outputs
+        guard outputs.allSatisfy({ $0.portType == .usbAudio }) else { return nil }
+        return outputs.first
+    }
+
     private func matches(_ context: USBContext) -> Bool {
         session.currentRoute.inputs.first?.uid == context.route.inputID
-            && session.currentRoute.outputs.first?.uid == context.outputID
-            && session.currentRoute.outputs.allSatisfy { $0.portType == .usbAudio }
+            && usbOutput?.uid == context.outputID
             && session.sampleRate == context.route.sampleRate
             && session.ioBufferDuration == context.route.bufferDuration
             && engine.inputNode.outputFormat(forBus: 0) == context.inputFormat
