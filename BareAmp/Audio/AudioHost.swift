@@ -89,15 +89,12 @@ final class AudioHost: ObservableObject {
 
     func selectInputChannel(_ channel: Int) {
         guard case let .active(route) = state,
-              (1...route.inputChannels).contains(channel),
-              let graph else { return }
+              channel != selectedChannel,
+              (1...route.inputChannels).contains(channel) else { return }
 
-        do {
-            try graph.select(channel: channel)
-            selectedChannel = channel
-        } catch {
-            fail(error)
-        }
+        selectedChannel = channel
+        // A live matrix update interpolates between crosspoints and briefly mixes both inputs.
+        refreshRoute()
     }
 
     func recoverPermissionIfGranted() {

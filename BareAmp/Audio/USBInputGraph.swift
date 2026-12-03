@@ -40,7 +40,7 @@ final class USBInputGraph {
         engine.connect(stereoOutput, to: engine.mainMixerNode, format: stereo)
     }
 
-    func select(channel: Int) throws {
+    private func select(channel: Int) throws {
         guard (1...channels).contains(channel) else {
             throw AudioUnitFailure(operation: "Select USB input", status: kAudioUnitErr_InvalidElement)
         }
