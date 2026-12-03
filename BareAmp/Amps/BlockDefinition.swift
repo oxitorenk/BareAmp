@@ -62,7 +62,7 @@ enum ParameterDefinition: Equatable {
         case let (.number(.scale, _, _), .number(number)):
             return String(format: "%.1f", number)
         case let (.number(.decibels, _, _), .number(number)):
-            return String(format: "%.1f dB", number)
+            return "\(number.formatted(.number.precision(.fractionLength(0...1)))) dB"
         default:
             return nil
         }
