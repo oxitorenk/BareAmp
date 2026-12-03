@@ -84,6 +84,90 @@ final class PlayableRigTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(gainError), 0.000001)
     }
 
+    func testProductionEQChangesEachBandIndependently() async throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "test-only-linear-identity", withExtension: "nam"
+        ))
+        let twin = try XCTUnwrap(AmpCatalog.production().amp(id: AmpDefinition.twinID))
+        let mix = ParameterAddress(blockID: "spring", parameterID: .mix)
+        let tones: [(ParameterID, Double)] = [(.bass, 60), (.mid, 800), (.treble, 7_000)]
+        let rate = 48_000.0
+        let dryInput = (0..<9_600).map { frame in
+            Float(tones.reduce(0.0) { sum, tone in
+                sum + 0.035 * sin(2 * .pi * tone.1 * Double(frame) / rate)
+            })
+        }
+        let neutral = try await render(
+            definition: twin, values: [mix: .number(0)], at: rate, channel: 1, model: fixture,
+            frames: 9_600, instrument: dryInput
+        ).left
+        let baseline = tones.map { magnitude(neutral.suffix(4_800), frequency: $0.1, rate: rate) }
+
+        for (bandIndex, tone) in tones.enumerated() {
+            let address = ParameterAddress(blockID: "eq", parameterID: tone.0)
+            for gain in [-6.0, 6.0] {
+                let result = try await render(
+                    definition: twin, values: [mix: .number(0)], at: rate, channel: 1, model: fixture,
+                    frames: 9_600, instrument: dryInput
+                ) { runtime, _ in
+                    runtime.setParameter(address, to: .number(gain))
+                }.left
+                let gains = tones.enumerated().map { index, frequency in
+                    20 * log10(magnitude(result.suffix(4_800), frequency: frequency.1, rate: rate) / baseline[index])
+                }
+                XCTAssertEqual(gains[bandIndex], gain, accuracy: 1.1, "\(tone.0)")
+                for index in gains.indices where index != bandIndex {
+                    XCTAssertLessThan(abs(gains[index]), 1, "\(tone.0) at \(tones[index].1) Hz")
+                }
+            }
+        }
+    }
+
+    func testPrivateNeutralTwinMatchesNAMAndOutputIsIndependentOfDistortion() async throws {
+        let twin = try XCTUnwrap(AmpCatalog.production().amp(id: AmpDefinition.twinID))
+        guard let model = AmpModelResource.url(for: twin, path: "twin-clean.nam") else {
+            throw XCTSkip("Run with the private Debug capture to exercise Twin.")
+        }
+        let namBlock = try XCTUnwrap(twin.blocks.first { $0.kind == .nam })
+        let namOnly = AmpDefinition(id: "nam-reference", name: "NAM reference", blocks: [namBlock], panel: .standard([]))
+        let mix = ParameterAddress(blockID: "spring", parameterID: .mix)
+        let enabled = ParameterAddress(blockID: "ts9", parameterID: .enabled)
+        let drive = ParameterAddress(blockID: "ts9", parameterID: .drive)
+        let level = ParameterAddress(blockID: "ts9", parameterID: .level)
+        let rate = 48_000.0
+        let direct = try await render(definition: namOnly, values: [:], at: rate, channel: 1, model: model).left
+        let neutral = try await render(
+            definition: twin, values: [mix: .number(0)], at: rate, channel: 1, model: model
+        ).left
+        let neutralError = try XCTUnwrap(zip(direct, neutral).map { abs($0 - $1) }.max())
+        XCTAssertLessThan(neutralError, 1e-6)
+
+        func driven(level value: Double, globals: GlobalSettings = GlobalSettings()) async throws -> [Float] {
+            try await render(
+                definition: twin, values: [mix: .number(0), enabled: .toggle(true), drive: .number(10), level: .number(value)],
+                at: rate, channel: 1, model: model, globals: globals
+            ).left
+        }
+
+        var outputCut = GlobalSettings()
+        outputCut.apply(.outputGainDB(-6))
+        let loudPedal = try await driven(level: 8)
+        let quietOutput = try await driven(level: 8, globals: outputCut)
+        let outputGain = Float(pow(10, -6.0 / 20))
+        let outputError = try XCTUnwrap(zip(loudPedal, quietOutput).map { abs($0 * outputGain - $1) }.max())
+        XCTAssertLessThan(outputError, 1e-6)
+
+        let quietPedal = try await driven(level: 2.5)
+        let loudRMS = rms(loudPedal)
+        let quietRMS = rms(quietPedal)
+        XCTAssertGreaterThan(loudRMS, 0.001)
+        XCTAssertGreaterThan(quietRMS, 0.001)
+        let shapeError = zip(loudPedal, quietPedal).map { $0 / loudRMS - $1 / quietRMS }
+        let rmsShapeDifference = rms(shapeError)
+        XCTAssertGreaterThan(rmsShapeDifference, 0.01)
+        print("Twin neutral max error: \(neutralError), Output scaling max error: \(outputError), Level RMS-matched difference: \(rmsShapeDifference)")
+    }
+
     func testPrivateTwinChangesTheSignalAndFeedsBothOutputs() async throws {
         let twin = AmpDefinition.twin
         let model = AmpModelResource.url(for: twin, path: "twin-clean.nam")
@@ -99,7 +183,8 @@ final class PlayableRigTests: XCTestCase {
     private func render(
         definition: AmpDefinition, values: [ParameterAddress: ParameterValue],
         at rate: Double, channel: Int, model: URL,
-        frames: AVAudioFrameCount = 4_096, impulse: Bool = false,
+        frames: AVAudioFrameCount = 4_096, impulse: Bool = false, instrument: [Float]? = nil,
+        globals: GlobalSettings = GlobalSettings(),
         afterFirstSlice: ((AmpRuntime, USBInputGraph) -> Void)? = nil
     ) async throws -> (left: [Float], selectedInput: [Float]) {
         let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
@@ -112,7 +197,10 @@ final class PlayableRigTests: XCTestCase {
         let source = try XCTUnwrap(input.floatChannelData)
         input.frameLength = frames
         for frame in 0..<Int(frames) {
-            if impulse {
+            if let instrument {
+                source[0][frame] = instrument[frame]
+                source[1][frame] = 0
+            } else if impulse {
                 source[0][frame] = frame == 0 ? 0.75 : 0
                 source[1][frame] = 0
             } else {
@@ -126,6 +214,7 @@ final class PlayableRigTests: XCTestCase {
         engine.attach(player)
         try engine.enableManualRenderingMode(.offline, format: stereo, maximumFrameCount: 512)
         let graph = try await USBInputGraph(inputFormat: stereo, outputSampleRate: rate, runtime: runtime)
+        graph.apply(globals)
         graph.connect(in: engine, source: player)
         engine.prepare()
         try graph.prepare(channel: channel)
@@ -151,6 +240,21 @@ final class PlayableRigTests: XCTestCase {
             if left.count == 512 { afterFirstSlice?(runtime, graph) }
         }
         return (left, Array(UnsafeBufferPointer(start: source[channel - 1], count: Int(frames))))
+    }
+
+    private func magnitude(_ signal: ArraySlice<Float>, frequency: Double, rate: Double) -> Double {
+        var real = 0.0
+        var imaginary = 0.0
+        for (index, sample) in signal.enumerated() {
+            let phase = 2 * Double.pi * frequency * Double(index) / rate
+            real += Double(sample) * cos(phase)
+            imaginary += Double(sample) * sin(phase)
+        }
+        return 2 * hypot(real, imaginary) / Double(signal.count)
+    }
+
+    private func rms(_ signal: [Float]) -> Float {
+        sqrt(signal.reduce(Float.zero) { $0 + $1 * $1 } / Float(signal.count))
     }
 
     private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) {
