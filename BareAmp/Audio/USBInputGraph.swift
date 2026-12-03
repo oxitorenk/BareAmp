@@ -11,7 +11,7 @@ struct AudioUnitFailure: LocalizedError {
 @MainActor
 final class USBInputGraph {
     private let selector: AVAudioUnit
-    private let stereoOutput: AVAudioUnit
+    private let monoToStereo: AVAudioUnit?
     private let inputTrim: AVAudioUnit
     private let outputTrim: AVAudioUnit
     private let inputGain: BAGainAudioUnit
@@ -44,7 +44,11 @@ final class USBInputGraph {
         self.outputMono = outputMono
         self.outputStereo = outputStereo
         selector = try await Self.makeMatrixMixer()
-        stereoOutput = try await Self.makeMatrixMixer()
+        if runtime?.outputFormat.channelCount == 2 {
+            monoToStereo = nil
+        } else {
+            monoToStereo = try await Self.makeMatrixMixer()
+        }
         inputTrim = try await AVAudioUnit.instantiate(with: BAGainAudioUnit.registerGain())
         outputTrim = try await AVAudioUnit.instantiate(with: BAGainAudioUnit.registerGain())
         guard let inputGain = inputTrim.auAudioUnit as? BAGainAudioUnit,
@@ -58,7 +62,6 @@ final class USBInputGraph {
 
     func connect(in engine: AVAudioEngine, source: AVAudioNode) {
         engine.attach(selector)
-        engine.attach(stereoOutput)
         engine.attach(inputTrim)
         engine.attach(outputTrim)
         engine.connect(source, to: selector, format: inputFormat)
@@ -66,11 +69,16 @@ final class USBInputGraph {
         if let runtime {
             runtime.attach(to: engine)
             engine.connect(inputTrim, to: runtime.inputNode, format: inputMono)
-            engine.connect(runtime.outputNode, to: stereoOutput, format: outputMono)
-        } else {
-            engine.connect(inputTrim, to: stereoOutput, format: inputMono)
         }
-        engine.connect(stereoOutput, to: outputTrim, format: outputStereo)
+
+        let rigOutput = runtime?.outputNode ?? inputTrim
+        if let monoToStereo {
+            engine.attach(monoToStereo)
+            engine.connect(rigOutput, to: monoToStereo, format: outputMono)
+            engine.connect(monoToStereo, to: outputTrim, format: outputStereo)
+        } else {
+            engine.connect(rigOutput, to: outputTrim, format: outputStereo)
+        }
         engine.connect(outputTrim, to: engine.mainMixerNode, format: outputStereo)
     }
 
@@ -89,8 +97,10 @@ final class USBInputGraph {
     }
 
     func prepare(channel: Int) throws {
-        let gain: Float = runtime != nil || allowDryOutput ? 1 : 0
-        try Self.setLevels([gain, gain, 1, 1, 1, 1], on: stereoOutput)
+        if let monoToStereo {
+            let gain: Float = runtime != nil || allowDryOutput ? 1 : 0
+            try Self.setLevels([gain, gain, 1, 1, 1, 1], on: monoToStereo)
+        }
         try select(channel: channel)
     }
 
@@ -111,7 +121,7 @@ final class USBInputGraph {
     func disconnect(from engine: AVAudioEngine) {
         guard selector.engine === engine else { return }
         engine.detach(outputTrim)
-        engine.detach(stereoOutput)
+        if let monoToStereo { engine.detach(monoToStereo) }
         runtime?.detach(from: engine)
         engine.detach(inputTrim)
         engine.detach(selector)

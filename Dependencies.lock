@@ -113,12 +113,12 @@
       "name": "Airwindows PocketVerbs Spring",
       "upstream": "https://github.com/airwindows/airwindows",
       "commit": "3db867bb543dc19a334e77736873a3010e7ffa97",
-      "plannedPaths": ["plugins/WinVST/PocketVerbs/PocketVerbsProc.cpp"],
+      "usedPaths": ["plugins/WinVST/PocketVerbs/PocketVerbsProc.cpp"],
       "referencePaths": ["plugins/WinVST/PocketVerbs/PocketVerbs.cpp", "plugins/WinVST/PocketVerbs/PocketVerbs.h"],
       "license": "MIT",
       "notices": ["Airwindows-MIT.txt"],
-      "localModifications": [],
-      "notes": "Port the Spring branch and required DSP state into native code. Keep the upstream per-file Airwindows attribution. The wrapper files are references for initialization and mode mapping only. Exclude VST wrapper and SDK."
+      "localModifications": ["Native/NAM/PocketVerbsSpring.hpp ports the two Spring allpass banks and voicing to native planar buffers. Fixed size is prepared off-thread. Float dither and denormal noise are replaced by tiny-state suppression in the delay lines."],
+      "notes": "Display index 1 selects internal branch 2. The app excludes the VST wrapper and SDK."
     },
     {
       "name": "TONE3000 gate",

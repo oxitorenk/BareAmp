@@ -32,24 +32,56 @@ final class PlayableRigTests: XCTestCase {
         let enabled = ParameterAddress(blockID: "ts9", parameterID: .enabled)
         let drive = ParameterAddress(blockID: "ts9", parameterID: .drive)
         let level = ParameterAddress(blockID: "ts9", parameterID: .level)
+        let mix = ParameterAddress(blockID: "spring", parameterID: .mix)
         let bypass = try await render(
-            definition: .twin, values: [:], at: 48_000, channel: 1, model: fixture
+            definition: .twin, values: [mix: .number(0)], at: 48_000, channel: 1, model: fixture
         )
         let difference = zip(bypass.left, bypass.selectedInput).map { abs($0 - $1) }.max()
         XCTAssertLessThan(try XCTUnwrap(difference), 0.0001)
 
         let driven = try await render(
-            definition: .twin, values: [enabled: .toggle(true), drive: .number(10)],
+            definition: .twin, values: [enabled: .toggle(true), drive: .number(10), mix: .number(0)],
             at: 48_000, channel: 1, model: fixture
         )
         let pedalEffect = zip(driven.left, bypass.left).map { abs($0 - $1) }.max()
         XCTAssertGreaterThan(try XCTUnwrap(pedalEffect), 0.01)
 
         let muted = try await render(
-            definition: .twin, values: [enabled: .toggle(true), drive: .number(10), level: .number(0)],
+            definition: .twin, values: [enabled: .toggle(true), drive: .number(10), level: .number(0), mix: .number(0)],
             at: 48_000, channel: 1, model: fixture
         )
         XCTAssertTrue(muted.left.allSatisfy { abs($0) < 0.0001 })
+    }
+
+    func testSpringTailSurvivesInputGateAndDriveBypassBeforeVolume() async throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "test-only-linear-identity", withExtension: "nam"
+        ))
+        let enabled = ParameterAddress(blockID: "ts9", parameterID: .enabled)
+        let mix = ParameterAddress(blockID: "spring", parameterID: .mix)
+        let volume = ParameterAddress(blockID: "volume", parameterID: .volume)
+
+        func impulse(mix wetness: Double, volume level: Double) async throws -> [Float] {
+            try await render(
+                definition: .twin,
+                values: [enabled: .toggle(true), mix: .number(wetness), volume: .number(level)],
+                at: 48_000, channel: 1, model: fixture, frames: 16_384, impulse: true
+            ) { runtime, graph in
+                runtime.setParameter(enabled, to: .toggle(false))
+                var globals = GlobalSettings()
+                globals.apply(.gate(.thresholdDB(-20)))
+                graph.apply(globals)
+            }.left
+        }
+
+        let wet = try await impulse(mix: 5, volume: 5)
+        let quiet = try await impulse(mix: 5, volume: 2.5)
+        let dry = try await impulse(mix: 0, volume: 5)
+        let tail = 5_120...
+        XCTAssertGreaterThan(wet[tail].map(abs).max() ?? 0, 0.001)
+        XCTAssertLessThan(dry[tail].map(abs).max() ?? 1, 0.000001)
+        let gainError = zip(wet[tail], quiet[tail]).map { abs($0 * 0.25 - $1) }.max()
+        XCTAssertLessThan(try XCTUnwrap(gainError), 0.000001)
     }
 
     func testPrivateTwinChangesTheSignalAndFeedsBothOutputs() async throws {
@@ -66,7 +98,9 @@ final class PlayableRigTests: XCTestCase {
 
     private func render(
         definition: AmpDefinition, values: [ParameterAddress: ParameterValue],
-        at rate: Double, channel: Int, model: URL
+        at rate: Double, channel: Int, model: URL,
+        frames: AVAudioFrameCount = 4_096, impulse: Bool = false,
+        afterFirstSlice: ((AmpRuntime, USBInputGraph) -> Void)? = nil
     ) async throws -> (left: [Float], selectedInput: [Float]) {
         let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
         let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
@@ -74,13 +108,17 @@ final class PlayableRigTests: XCTestCase {
             definition: definition, values: values, inputFormat: mono, outputFormat: mono,
             resolveModel: { _, _ in model }
         )
-        let frames: AVAudioFrameCount = 4_096
         let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: frames))
         let source = try XCTUnwrap(input.floatChannelData)
         input.frameLength = frames
         for frame in 0..<Int(frames) {
-            source[0][frame] = Float(0.25 * sin(2 * .pi * 220 * Double(frame) / rate))
-            source[1][frame] = Float(0.2 * sin(2 * .pi * 440 * Double(frame) / rate))
+            if impulse {
+                source[0][frame] = frame == 0 ? 0.75 : 0
+                source[1][frame] = 0
+            } else {
+                source[0][frame] = Float(0.25 * sin(2 * .pi * 220 * Double(frame) / rate))
+                source[1][frame] = Float(0.2 * sin(2 * .pi * 440 * Double(frame) / rate))
+            }
         }
 
         let engine = AVAudioEngine()
@@ -110,6 +148,7 @@ final class PlayableRigTests: XCTestCase {
                 XCTAssertEqual(samples[0][index], samples[1][index], accuracy: 0.0001)
                 left.append(samples[0][index])
             }
+            if left.count == 512 { afterFirstSlice?(runtime, graph) }
         }
         return (left, Array(UnsafeBufferPointer(start: source[channel - 1], count: Int(frames))))
     }

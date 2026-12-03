@@ -51,6 +51,13 @@ private struct RigRootView: View {
                     .padding(.horizontal)
             }
 
+            if let spring = rig.selectedAmp?.blocks.first(where: { $0.kind == .spring }) {
+                GroupBox("Spring") {
+                    AmpParameterSlider(rig: rig, block: spring, id: .mix, title: "Mix")
+                }
+                .padding(.horizontal)
+            }
+
             if !rig.hasSelectedModel {
                 Text("Twin Clean model unavailable")
             }
@@ -80,13 +87,19 @@ private struct TS9ControlsView: View {
                     rig.finishParameterEdit()
                 }
             ))
-            slider(.drive, title: "Drive")
-            slider(.level, title: "Level")
+            AmpParameterSlider(rig: rig, block: block, id: .drive, title: "Drive")
+            AmpParameterSlider(rig: rig, block: block, id: .level, title: "Level")
         }
     }
+}
 
-    @ViewBuilder
-    private func slider(_ id: ParameterID, title: String) -> some View {
+private struct AmpParameterSlider: View {
+    @ObservedObject var rig: RigSession
+    let block: BlockDefinition
+    let id: ParameterID
+    let title: String
+
+    var body: some View {
         let address = ParameterAddress(blockID: block.id, parameterID: id)
         if let definition = block.kind.parameters[id],
            case let .number(_, range, step) = definition,
