@@ -4,26 +4,30 @@ import AVFoundation
 struct NAMRenderNode {
     let audioUnit: AVAudioUnit
     let nativeFormat: AVAudioFormat
+    private let processor: BANAMAudioUnit
 
     init(modelURL: URL, quality: BANAMQuality = .full) async throws {
         let unit = try await AVAudioUnit.instantiate(with: BANAMAudioUnit.registerNAM(), options: [])
         guard let nam = unit.auAudioUnit as? BANAMAudioUnit else {
             throw AudioUnitFailure(operation: "Load the in-process NAM unit", status: kAudioUnitErr_FailedInitialization)
         }
-        try nam.loadModel(at: modelURL, quality: quality)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result { try nam.loadModel(at: modelURL, quality: quality) })
+            }
+        }
+        try Task.checkCancellation()
 
         audioUnit = unit
         nativeFormat = unit.outputFormat(forBus: 0)
+        processor = nam
     }
 
-    /// Put rate conversion at the graph boundary. A mixer can apply a pan-law gain during conversion.
-    func connect(
-        source: AVAudioNode,
-        inputFormat: AVAudioFormat,
-        destination: AVAudioNode,
-        outputFormat: AVAudioFormat,
-        in engine: AVAudioEngine
-    ) async throws {
+    func setOutputGain(_ gain: Float) {
+        processor.outputGain = gain
+    }
+
+    func preparePath(inputFormat: AVAudioFormat, outputFormat: AVAudioFormat) async throws -> NAMRenderPath {
         guard inputFormat.channelCount == 1, outputFormat.channelCount == 1 else {
             throw AudioUnitFailure(operation: "Connect mono NAM input and output", status: kAudioUnitErr_FormatNotSupported)
         }
@@ -31,10 +35,11 @@ struct NAMRenderNode {
         let inputConverter = try await Self.makeConverter(from: inputFormat, to: nativeFormat)
         let outputConverter = try await Self.makeConverter(from: nativeFormat, to: outputFormat)
         try Task.checkCancellation()
-
-        engine.attach(audioUnit)
-        Self.connect(source, to: audioUnit, from: inputFormat, as: nativeFormat, using: inputConverter, in: engine)
-        Self.connect(audioUnit, to: destination, from: nativeFormat, as: outputFormat, using: outputConverter, in: engine)
+        return NAMRenderPath(
+            unit: audioUnit, nativeFormat: nativeFormat,
+            input: inputConverter, inputFormat: inputFormat,
+            output: outputConverter, outputFormat: outputFormat
+        )
     }
 
     private static func makeConverter(from input: AVAudioFormat, to output: AVAudioFormat) async throws -> AVAudioUnit? {
@@ -48,21 +53,35 @@ struct NAMRenderNode {
         )
         return try await AVAudioUnit.instantiate(with: description, options: [])
     }
+}
 
-    private static func connect(
-        _ source: AVAudioNode,
-        to destination: AVAudioNode,
-        from input: AVAudioFormat,
-        as output: AVAudioFormat,
-        using converter: AVAudioUnit?,
-        in engine: AVAudioEngine
-    ) {
-        if let converter {
-            engine.attach(converter)
-            engine.connect(source, to: converter, format: input)
-            engine.connect(converter, to: destination, format: output)
-        } else {
-            engine.connect(source, to: destination, format: output)
+@MainActor
+struct NAMRenderPath {
+    let unit: AVAudioUnit
+    let nativeFormat: AVAudioFormat
+    let input: AVAudioUnit?
+    let inputFormat: AVAudioFormat
+    let output: AVAudioUnit?
+    let outputFormat: AVAudioFormat
+
+    var inputNode: AVAudioUnit { input ?? unit }
+    var outputNode: AVAudioUnit { output ?? unit }
+
+    func attach(to engine: AVAudioEngine) {
+        engine.attach(unit)
+        if let input {
+            engine.attach(input)
+            engine.connect(input, to: unit, format: nativeFormat)
         }
+        if let output {
+            engine.attach(output)
+            engine.connect(unit, to: output, format: nativeFormat)
+        }
+    }
+
+    func detach(from engine: AVAudioEngine) {
+        if let output { engine.detach(output) }
+        if let input { engine.detach(input) }
+        engine.detach(unit)
     }
 }

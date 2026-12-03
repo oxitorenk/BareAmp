@@ -5,16 +5,23 @@
 
 #include "NAMProcessor.hpp"
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <exception>
 #include <limits>
 #include <vector>
 
 namespace {
 
+static_assert(std::atomic<float>::is_always_lock_free);
+
 struct RenderState {
     std::unique_ptr<bareamp::NAMProcessor> processor;
     std::vector<float> input;
     std::vector<float> output;
+    std::atomic<float> outputGain{1};
+    float renderGain = 1;
+    float gainCoefficient = 0;
 };
 
 bool fail(NSError **error, OSStatus code, NSString *reason)
@@ -80,6 +87,16 @@ bool supportsFormat(AVAudioFormat *format, double sampleRate)
     return _renderState.processor ? _renderState.processor->sampleRate() : 0;
 }
 
+- (float)outputGain
+{
+    return _renderState.outputGain.load(std::memory_order_relaxed);
+}
+
+- (void)setOutputGain:(float)gain
+{
+    _renderState.outputGain.store(gain, std::memory_order_relaxed);
+}
+
 - (BOOL)loadModelAtURL:(NSURL *)url quality:(BANAMQuality)quality error:(NSError **)error
 {
     if (self.renderResourcesAllocated) {
@@ -133,6 +150,8 @@ bool supportsFormat(AVAudioFormat *format, double sampleRate)
         _renderState.input.resize(frames);
         _renderState.output.resize(frames);
         _renderState.processor->prepare(frames);
+        _renderState.renderGain = self.outputGain;
+        _renderState.gainCoefficient = static_cast<float>(1 - std::exp(-1.0 / (self.modelSampleRate * 0.01)));
     } catch (const std::exception& exception) {
         NSString *reason = [NSString stringWithUTF8String:exception.what()];
         return fail(error, kAudioUnitErr_FailedInitialization, reason ?: @"Could not prepare the NAM model.");
@@ -173,6 +192,16 @@ bool supportsFormat(AVAudioFormat *format, double sampleRate)
             std::fill_n(outSamples, frames, 0.0f);
             *flags |= kAudioUnitRenderAction_OutputIsSilence;
             return kAudioUnitErr_CannotDoInCurrentContext;
+        }
+
+        const float target = state->outputGain.load(std::memory_order_relaxed);
+        if (state->renderGain != 1.0f || target != 1.0f) {
+            for (AUAudioFrameCount index = 0; index < frames; ++index) {
+                const float delta = target - state->renderGain;
+                state->renderGain = std::abs(delta) < 1e-6f
+                    ? target : state->renderGain + delta * state->gainCoefficient;
+                outSamples[index] *= state->renderGain;
+            }
         }
 
         // A silent input may still drive model history or a bias.

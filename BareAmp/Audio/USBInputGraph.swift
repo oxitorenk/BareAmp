@@ -12,35 +12,54 @@ struct AudioUnitFailure: LocalizedError {
 final class USBInputGraph {
     private let selector: AVAudioUnit
     private let stereoOutput: AVAudioUnit
-    private let channels: Int
-    private let muted: Bool
+    private let inputFormat: AVAudioFormat
+    private let inputMono: AVAudioFormat
+    private let outputMono: AVAudioFormat
+    private let outputStereo: AVAudioFormat
+    private let allowDryOutput: Bool
+    let runtime: AmpRuntime?
 
     init(
-        engine: AVAudioEngine,
-        source: AVAudioNode,
         inputFormat: AVAudioFormat,
-        muted: Bool = true
+        outputSampleRate: Double,
+        runtime: AmpRuntime? = nil,
+        allowDryOutput: Bool = false
     ) async throws {
-        channels = Int(inputFormat.channelCount)
-        self.muted = muted
-        guard channels > 0,
-              let mono = AVAudioFormat(standardFormatWithSampleRate: inputFormat.sampleRate, channels: 1),
-              let stereo = AVAudioFormat(standardFormatWithSampleRate: inputFormat.sampleRate, channels: 2) else {
-            throw AudioUnitFailure(operation: "Prepare input format", status: kAudioUnitErr_FormatNotSupported)
+        self.inputFormat = inputFormat
+        self.runtime = runtime
+        self.allowDryOutput = allowDryOutput
+        guard inputFormat.channelCount > 0,
+              let inputMono = AVAudioFormat(standardFormatWithSampleRate: inputFormat.sampleRate, channels: 1),
+              let outputMono = AVAudioFormat(standardFormatWithSampleRate: outputSampleRate, channels: 1),
+              let outputStereo = AVAudioFormat(standardFormatWithSampleRate: outputSampleRate, channels: 2),
+              runtime != nil || inputMono == outputMono else {
+            throw AudioUnitFailure(operation: "Prepare USB graph format", status: kAudioUnitErr_FormatNotSupported)
         }
 
+        self.inputMono = inputMono
+        self.outputMono = outputMono
+        self.outputStereo = outputStereo
         selector = try await Self.makeMatrixMixer()
         stereoOutput = try await Self.makeMatrixMixer()
         try Task.checkCancellation()
+    }
 
+    func connect(in engine: AVAudioEngine, source: AVAudioNode) {
         engine.attach(selector)
         engine.attach(stereoOutput)
         engine.connect(source, to: selector, format: inputFormat)
-        engine.connect(selector, to: stereoOutput, format: mono)
-        engine.connect(stereoOutput, to: engine.mainMixerNode, format: stereo)
+        if let runtime {
+            runtime.attach(to: engine)
+            engine.connect(selector, to: runtime.inputNode, format: inputMono)
+            engine.connect(runtime.outputNode, to: stereoOutput, format: outputMono)
+        } else {
+            engine.connect(selector, to: stereoOutput, format: inputMono)
+        }
+        engine.connect(stereoOutput, to: engine.mainMixerNode, format: outputStereo)
     }
 
     private func select(channel: Int) throws {
+        let channels = Int(inputFormat.channelCount)
         guard (1...channels).contains(channel) else {
             throw AudioUnitFailure(operation: "Select USB input", status: kAudioUnitErr_InvalidElement)
         }
@@ -54,8 +73,7 @@ final class USBInputGraph {
     }
 
     func prepare(channel: Int) throws {
-        // The live graph stays silent until a processing stage replaces the dry connection.
-        let gain: Float = muted ? 0 : 1
+        let gain: Float = runtime != nil || allowDryOutput ? 1 : 0
         try Self.setLevels([gain, gain, 1, 1, 1, 1], on: stereoOutput)
         try select(channel: channel)
 
@@ -76,7 +94,9 @@ final class USBInputGraph {
     }
 
     func disconnect(from engine: AVAudioEngine) {
+        guard selector.engine === engine else { return }
         engine.detach(stereoOutput)
+        runtime?.detach(from: engine)
         engine.detach(selector)
     }
 

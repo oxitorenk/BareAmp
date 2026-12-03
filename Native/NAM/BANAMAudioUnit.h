@@ -10,6 +10,7 @@ typedef NS_ENUM(NSInteger, BANAMQuality) {
 
 @interface BANAMAudioUnit : AUAudioUnit
 @property(nonatomic, readonly) double modelSampleRate;
+@property(nonatomic) float outputGain;
 
 + (AudioComponentDescription)registerNAM;
 

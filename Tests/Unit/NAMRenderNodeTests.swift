@@ -73,11 +73,10 @@ final class NAMRenderNodeTests: XCTestCase {
         engine.attach(player)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
         if let node {
-            try await node.connect(
-                source: player, inputFormat: format,
-                destination: engine.mainMixerNode, outputFormat: format,
-                in: engine
-            )
+            let path = try await node.preparePath(inputFormat: format, outputFormat: format)
+            path.attach(to: engine)
+            engine.connect(player, to: path.inputNode, format: format)
+            engine.connect(path.outputNode, to: engine.mainMixerNode, format: format)
         } else {
             engine.connect(player, to: engine.mainMixerNode, format: format)
         }

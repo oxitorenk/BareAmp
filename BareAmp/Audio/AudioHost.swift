@@ -15,11 +15,21 @@ final class AudioHost: AudioHosting {
     private let audioKit = AudioEngine()
     private let session = AVAudioSession.sharedInstance()
     private var engine: AVAudioEngine { audioKit.avEngine }
-    private var graph: USBInputGraph?
+    private let graphs = RigGraphCoordinator<USBInputGraph>()
+    private var liveContext: USBContext?
     private var routeTask: Task<Void, Never>?
     private var sessionActive = false
     private var interrupted = false
     private var observers: [NSObjectProtocol] = []
+
+    private struct USBContext {
+        let route: AudioInputRoute
+        let outputID: String
+        let inputFormat: AVAudioFormat
+        let outputFormat: AVAudioFormat
+    }
+
+    private struct RouteChangedWhilePreparing: Error {}
 
     init() {
         let notifications = NotificationCenter.default
@@ -30,11 +40,17 @@ final class AudioHost: AudioHosting {
             guard let value = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: value) else { return }
             switch reason {
-            case .newDeviceAvailable, .oldDeviceUnavailable, .routeConfigurationChange, .noSuitableRouteForCategory:
+            case .newDeviceAvailable, .oldDeviceUnavailable, .routeConfigurationChange, .noSuitableRouteForCategory, .override:
                 Task { @MainActor in self?.routeChanged(reason) }
             default:
                 break
             }
+        })
+        observers.append(notifications.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine, queue: nil
+        ) { [weak self] _ in
+            Task { @MainActor in self?.routeChanged(.routeConfigurationChange) }
         })
         observers.append(notifications.addObserver(
             forName: AVAudioSession.interruptionNotification,
@@ -56,7 +72,7 @@ final class AudioHost: AudioHosting {
     }
 
     var inputLevel: Double {
-        guard let graph else { return 0 }
+        guard let graph = graphs.current else { return 0 }
         return Double(min(max(graph.peakDecibels + 80, 0), 80)) / 80
     }
 
@@ -75,8 +91,22 @@ final class AudioHost: AudioHosting {
     }
 
     func replaceAmp(with configuration: AmpAudioConfiguration) async throws {
+        if liveContext == nil,
+           let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1) {
+            _ = try await AmpRuntime.prepare(
+                definition: configuration.definition, values: configuration.values,
+                inputFormat: format, outputFormat: format
+            )
+        }
+
         try Task.checkCancellation()
+        if let context = liveContext {
+            try await replaceGraph(for: configuration, in: context)
+        }
         self.configuration?.amp = configuration
+        if liveContext == nil, isListeningRequested, !interrupted {
+            refreshRoute()
+        }
     }
 
     func selectInputChannel(_ selection: USBInputSelection) {
@@ -94,6 +124,7 @@ final class AudioHost: AudioHosting {
             configuration?.globals.apply(command)
         case let .ampParameter(address, value):
             configuration?.amp.values[address] = value
+            graphs.current?.runtime?.setParameter(address, to: value)
         }
     }
 
@@ -114,12 +145,13 @@ final class AudioHost: AudioHosting {
                session.currentRoute.inputs.allSatisfy({ $0.portType != .usbAudio }) {
                 return
             }
-        case let .active(route):
+        case .waitingForUSBOutput:
+            if session.currentRoute.inputs.contains(where: { $0.portType == .usbAudio }), usbOutput == nil {
+                return
+            }
+        case .active:
             if reason == .routeConfigurationChange,
-               session.currentRoute.inputs.first?.uid == route.inputID,
-               session.sampleRate == route.sampleRate,
-               session.ioBufferDuration == route.bufferDuration,
-               engine.isRunning {
+               let context = liveContext, matches(context), engine.isRunning {
                 return
             }
         default:
@@ -129,8 +161,9 @@ final class AudioHost: AudioHosting {
     }
 
     private func refreshRoute() {
-        guard !interrupted else { return }
+        guard isListeningRequested, !interrupted else { return }
         routeTask?.cancel()
+        removeGraph()
         routeTask = Task { [weak self] in
             await self?.prepareRoute()
         }
@@ -147,7 +180,6 @@ final class AudioHost: AudioHosting {
                 return
             }
 
-            removeGraph()
             if !sessionActive {
                 try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers])
                 try? session.setPreferredSampleRate(48_000)
@@ -173,45 +205,114 @@ final class AudioHost: AudioHosting {
                 state = .waitingForUSB
                 return
             }
+            guard let output = usbOutput else {
+                state = .waitingForUSBOutput(inputName: usb.portName)
+                return
+            }
 
-            let input = engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            guard format.channelCount > 0, format.sampleRate > 0 else {
+            let inputFormat = engine.inputNode.outputFormat(forBus: 0)
+            let outputFormat = engine.outputNode.outputFormat(forBus: 0)
+            guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0,
+                  outputFormat.channelCount >= 2, outputFormat.sampleRate > 0,
+                  let amp = configuration?.amp else {
                 state = .waitingForUSB
                 return
             }
 
-            let candidate = try await USBInputGraph(engine: engine, source: input, inputFormat: format)
-            graph = candidate
-            let currentFormat = input.outputFormat(forBus: 0)
-            guard session.currentRoute.inputs.first?.uid == usb.uid,
-                  currentFormat.channelCount == format.channelCount,
-                  currentFormat.sampleRate == format.sampleRate else {
-                removeGraph()
-                state = .waitingForUSB
-                refreshRoute()
-                return
-            }
-
+            // BareAmp v1 uses the first two instrument inputs. Some interfaces expose loopback after them.
+            let instrumentChannels = min(2, Int(inputFormat.channelCount))
             let selectedChannel = (inputChoice.portID == nil || inputChoice.portID == usb.uid)
-                && (1...Int(format.channelCount)).contains(inputChoice.channel) ? inputChoice.channel : 1
+                && (1...instrumentChannels).contains(inputChoice.channel) ? inputChoice.channel : 1
             let route = AudioInputRoute(
                 inputID: usb.uid,
                 inputName: usb.portName,
-                inputChannels: Int(format.channelCount),
+                inputChannels: instrumentChannels,
                 selectedChannel: selectedChannel,
                 sampleRate: session.sampleRate,
                 bufferDuration: session.ioBufferDuration
             )
-            engine.prepare()
-            try candidate.prepare(channel: selectedChannel)
-            try engine.start()
-            state = .active(route)
+            let context = USBContext(
+                route: route, outputID: output.uid, inputFormat: inputFormat, outputFormat: outputFormat
+            )
+            try await replaceGraph(for: amp, in: context)
+        } catch is RouteChangedWhilePreparing {
+            state = .waitingForUSB
+            refreshRoute()
         } catch is CancellationError {
             return
         } catch {
             fail(error)
         }
+    }
+
+    private func replaceGraph(for amp: AmpAudioConfiguration, in context: USBContext) async throws {
+        try await graphs.replace {
+            guard let input = AVAudioFormat(standardFormatWithSampleRate: context.inputFormat.sampleRate, channels: 1),
+                  let output = AVAudioFormat(standardFormatWithSampleRate: context.outputFormat.sampleRate, channels: 1) else {
+                throw AudioUnitFailure(operation: "Prepare mono rig formats", status: kAudioUnitErr_FormatNotSupported)
+            }
+
+            let runtime = try await AmpRuntime.prepare(
+                definition: amp.definition, values: amp.values, inputFormat: input, outputFormat: output
+            )
+            return try await USBInputGraph(
+                inputFormat: context.inputFormat, outputSampleRate: output.sampleRate, runtime: runtime
+            )
+        } install: { candidate, previous in
+            guard isListeningRequested, !interrupted, matches(context) else {
+                throw RouteChangedWhilePreparing()
+            }
+
+            if let latest = configuration?.amp, latest.definition.id == amp.definition.id {
+                candidate.runtime?.apply(latest.values)
+            }
+            try install(candidate, replacing: previous, in: context)
+            liveContext = context
+            state = .active(context.route)
+        }
+    }
+
+    private func install(_ candidate: USBInputGraph, replacing previous: USBInputGraph?, in context: USBContext) throws {
+        engine.stop()
+        previous?.disconnect(from: engine)
+        do {
+            try run(candidate, channel: context.route.selectedChannel)
+        } catch {
+            engine.stop()
+            candidate.disconnect(from: engine)
+            if let previous, matches(context) {
+                do {
+                    try run(previous, channel: context.route.selectedChannel)
+                } catch {
+                    fail(error)
+                }
+            } else {
+                removeGraph()
+            }
+            throw error
+        }
+    }
+
+    private func run(_ graph: USBInputGraph, channel: Int) throws {
+        graph.connect(in: engine, source: engine.inputNode)
+        engine.prepare()
+        try graph.prepare(channel: channel)
+        try engine.start()
+    }
+
+    private var usbOutput: AVAudioSessionPortDescription? {
+        let outputs = session.currentRoute.outputs
+        guard outputs.allSatisfy({ $0.portType == .usbAudio }) else { return nil }
+        return outputs.first
+    }
+
+    private func matches(_ context: USBContext) -> Bool {
+        session.currentRoute.inputs.first?.uid == context.route.inputID
+            && usbOutput?.uid == context.outputID
+            && session.sampleRate == context.route.sampleRate
+            && session.ioBufferDuration == context.route.bufferDuration
+            && engine.inputNode.outputFormat(forBus: 0) == context.inputFormat
+            && engine.outputNode.outputFormat(forBus: 0) == context.outputFormat
     }
 
     private func handleInterruption(_ type: AVAudioSession.InterruptionType, options: AVAudioSession.InterruptionOptions) {
@@ -240,8 +341,8 @@ final class AudioHost: AudioHosting {
 
     private func removeGraph() {
         engine.stop()
-        graph?.disconnect(from: engine)
-        graph = nil
+        graphs.disconnect { $0.disconnect(from: engine) }
+        liveContext = nil
     }
 
     private func deactivateSession() {

@@ -46,7 +46,7 @@ private struct RigRootView: View {
             AudioInputStatusView(rig: rig)
                 .padding()
 
-            if TwinModel.url() == nil {
+            if !rig.hasSelectedModel {
                 Text("Twin Clean model unavailable")
             }
         }

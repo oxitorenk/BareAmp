@@ -58,9 +58,12 @@ final class USBInputGraphTests: XCTestCase {
         let player = AVAudioPlayerNode()
         engine.attach(player)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
-        let graph = try await USBInputGraph(engine: engine, source: player, inputFormat: format, muted: muted)
+        let graph = try await USBInputGraph(
+            inputFormat: format, outputSampleRate: sampleRate, allowDryOutput: !muted
+        )
         defer { engine.stop() }
 
+        graph.connect(in: engine, source: player)
         engine.prepare()
         try graph.prepare(channel: channel)
         try engine.start()
