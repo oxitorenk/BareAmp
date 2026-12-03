@@ -114,6 +114,7 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(store.load().ampID, AmpDefinition.twinID)
         XCTAssertEqual(host.activeAmpID, AmpDefinition.twinID)
         XCTAssertNotNil(rig.ampSwitchError)
+        XCTAssertNil(rig.pendingAmpID)
     }
 
     func testEachAmpKeepsItsOwnParameterValues() async throws {
@@ -151,6 +152,7 @@ final class RigSessionTests: XCTestCase {
 
         let first = Task { await rig.selectAmp("second") }
         await fulfillment(of: [preparing], timeout: 2)
+        XCTAssertEqual(rig.pendingAmpID, "second")
         XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
 
         await rig.selectAmp("third")
@@ -160,6 +162,7 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(rig.selectedAmp?.id, "third")
         XCTAssertEqual(host.activeAmpID, "third")
         XCTAssertEqual(store.load().ampID, "third")
+        XCTAssertNil(rig.pendingAmpID)
         XCTAssertNil(rig.ampSwitchError)
     }
 

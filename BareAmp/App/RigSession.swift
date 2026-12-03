@@ -7,6 +7,7 @@ final class RigSession: ObservableObject {
     @Published private var settings: RigSettings
     @Published private(set) var state: AudioHostState = .waitingForUSB
     @Published private(set) var ampSwitchError: String?
+    @Published private(set) var pendingAmpID: String?
 
     private let host: any AudioHosting
     private let store: SettingsStore
@@ -32,12 +33,6 @@ final class RigSession: ObservableObject {
 
     var selectedAmp: AmpDefinition? {
         settings.ampID.flatMap { catalog.amp(id: $0) }
-    }
-
-    var hasSelectedModel: Bool {
-        guard let amp = selectedAmp,
-              let path = amp.blocks.first(where: { $0.kind == .nam })?.assetPath else { return false }
-        return AmpModelResource.url(for: amp, path: path) != nil
     }
 
     var globals: GlobalSettings { settings.globals }
@@ -72,7 +67,9 @@ final class RigSession: ObservableObject {
         let generation = selectionGeneration
         selectionTask?.cancel()
         ampSwitchError = nil
+        pendingAmpID = nil
         guard id != selectedAmp?.id else { return }
+        pendingAmpID = id
 
         let configuration = audioConfiguration(for: amp)
         let task = Task { [weak self, host] in
@@ -90,6 +87,7 @@ final class RigSession: ObservableObject {
         }
         selectionTask = task
         await task.value
+        if generation == selectionGeneration { pendingAmpID = nil }
     }
 
     func selectInputChannel(_ channel: Int) {

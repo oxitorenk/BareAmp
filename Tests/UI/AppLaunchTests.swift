@@ -1,14 +1,19 @@
 import XCTest
 
 final class AppLaunchTests: XCTestCase {
-    func testLaunchShowsAppTitle() {
+    func testLaunchShowsTheSingleAmpAndUSBRecovery() {
         let app = XCUIApplication()
         app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "AppLaunchTests.\(UUID())"
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["app-title"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Twin Clean model unavailable"].exists)
-        XCTAssertTrue(app.staticTexts["Waiting for USB input"].exists)
+        XCTAssertTrue(app.staticTexts["amp-title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Connect a USB audio interface."].exists)
+        XCTAssertFalse(app.buttons["amp-left"].exists)
+        XCTAssertFalse(app.buttons["amp-right"].exists)
+        XCTAssertFalse(app.buttons["amp-menu"].exists)
+        app.buttons["input-menu"].tap()
+        XCTAssertTrue(app.buttons["Resume listening"].exists)
+        XCTAssertFalse(app.buttons["Input 2"].exists)
     }
 
     func testMicrophoneDenialOffersSettings() {
@@ -17,7 +22,8 @@ final class AppLaunchTests: XCTestCase {
         app.launch()
         app.resetAuthorizationStatus(for: .microphone)
         app.launch()
-        app.buttons["Start input"].tap()
+        app.buttons["input-menu"].tap()
+        app.buttons["Resume listening"].tap()
 
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let deny = system.buttons.matching(
@@ -29,7 +35,7 @@ final class AppLaunchTests: XCTestCase {
         deny.tap()
 
         XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Microphone access is required for USB instrument input."].exists)
+        XCTAssertTrue(app.staticTexts["Allow microphone access for instrument input."].exists)
         app.resetAuthorizationStatus(for: .microphone)
     }
 }

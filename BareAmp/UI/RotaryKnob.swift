@@ -6,22 +6,27 @@ struct RotaryKnob: View {
     @Binding var value: Double
     let formatted: (Double) -> String
     let finishEdit: () -> Void
+    var stripScale: CGFloat? = nil
 
     @Environment(\.isEnabled) private var isEnabled
     @GestureState private var dragging = false
     @State private var dragStart: Double?
 
     var body: some View {
-        VStack(spacing: 3) {
-            dial
-                .frame(width: 76, height: 76)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .textCase(.uppercase)
+        let ratio = stripScale ?? 1
+        let diameter = (stripScale == nil ? 76 : 80) * ratio
+        VStack(spacing: stripScale == nil ? 3 : 8 * ratio) {
+            dial.frame(width: diameter, height: diameter)
+            if stripScale == nil {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+            }
             Text(formatted(value))
-                .font(.caption.monospacedDigit())
+                .font(stripScale == nil ? .caption.monospacedDigit() : .system(size: 16 * ratio).monospacedDigit())
+                .foregroundStyle(stripScale == nil ? Color.primary : Color(rgb: 0xc4c2af))
         }
-        .frame(minWidth: 76, minHeight: 44)
+        .frame(minWidth: max(44, diameter), minHeight: 44)
         .opacity(isEnabled ? 1 : 0.5)
         .contentShape(Rectangle())
         .highPriorityGesture(
@@ -123,7 +128,7 @@ struct RotaryKnob: View {
     }
 }
 
-private extension Color {
+extension Color {
     init(rgb: UInt32) {
         self.init(red: Double(rgb >> 16) / 255,
                   green: Double((rgb >> 8) & 0xff) / 255,
