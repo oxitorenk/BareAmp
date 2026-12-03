@@ -10,6 +10,10 @@ settings:
     SWIFT_VERSION: "5.0"
     CLANG_CXX_LANGUAGE_STANDARD: c++20
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  AudioKit:
+    url: https://github.com/AudioKit/AudioKit.git
+    revision: c358c15fdcdd0e78c4b4988f5c532c7cfb5c2eeb
 targets:
   BareAmp:
     type: application
@@ -29,6 +33,8 @@ targets:
         script: '"$SRCROOT/scripts/stage-private-twin.sh"'
         basedOnDependencyAnalysis: false
         showEnvVars: false
+    dependencies:
+      - package: AudioKit
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
