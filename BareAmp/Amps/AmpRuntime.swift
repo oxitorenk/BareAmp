@@ -15,14 +15,16 @@ enum AmpRuntimeError: LocalizedError {
 @MainActor
 struct AmpRuntime {
     let ampID: String
-    private let nam: NAMRenderNode
     private let path: NAMRenderPath
-    private let volumeAddress: ParameterAddress?
     private let drive: TS9RenderNode?
-    private let spring: SpringRenderPath?
+    private let eq: ThreeBandEQ?
+    private let spring: SpringRenderNode?
+    private let volume: AmpVolumeNode?
 
     var inputNode: AVAudioNode { drive?.audioUnit ?? path.inputNode }
-    var outputNode: AVAudioNode { spring?.outputNode ?? path.outputNode }
+    var outputNode: AVAudioNode { volume?.audioUnit ?? postSpringNode }
+    private var postSpringNode: AVAudioNode { spring?.audioUnit ?? postEQNode }
+    private var postEQNode: AVAudioNode { eq?.audioUnit ?? path.outputNode }
     var outputFormat: AVAudioFormat { spring?.outputFormat ?? path.outputFormat }
 
     static func prepare(
@@ -33,15 +35,11 @@ struct AmpRuntime {
         quality: BANAMQuality = .full,
         resolveModel: (AmpDefinition, String) -> URL? = { AmpModelResource.url(for: $0, path: $1) }
     ) async throws -> AmpRuntime {
-        let models = definition.blocks.filter { $0.kind == .nam }
-        let drives = definition.blocks.filter { $0.kind == .ts9 }
-        let springs = definition.blocks.filter { $0.kind == .spring }
-        guard models.count == 1, let file = models[0].assetPath, drives.count <= 1,
-              definition.blocks.drop(while: { $0.kind != .nam }).allSatisfy({ $0.kind != .ts9 }),
-              springs.count <= 1,
-              definition.blocks.prefix(while: { $0.kind != .nam }).allSatisfy({ $0.kind != .spring }),
-              definition.blocks.drop(while: { $0.kind != .ampVolume }).allSatisfy({ $0.kind != .spring }),
-              !definition.blocks.contains(where: { $0.kind == .cabinetIR }) else {
+        let blocks = definition.blocks
+        let kinds = blocks.map(\.kind)
+        let supportedOrder: [BlockKind] = [.ts9, .nam, .threeBandEQ, .spring, .ampVolume]
+        guard kinds == supportedOrder.filter(kinds.contains),
+              let file = blocks.first(where: { $0.kind == .nam })?.assetPath else {
             throw AmpRuntimeError.unsupportedRig
         }
         guard let model = resolveModel(definition, file) else {
@@ -50,30 +48,28 @@ struct AmpRuntime {
 
         let nam = try await NAMRenderNode(modelURL: model, quality: quality)
         let path = try await nam.preparePath(inputFormat: inputFormat, outputFormat: outputFormat)
-        let volume = definition.blocks.first { $0.kind == .ampVolume }
-        let address = volume.map { ParameterAddress(blockID: $0.id, parameterID: .volume) }
         let drive: TS9RenderNode?
-        if let block = drives.first {
+        if let block = blocks.first(where: { $0.kind == .ts9 }) {
             drive = try await TS9RenderNode(block: block)
         } else {
             drive = nil
         }
-        let spring: SpringRenderPath?
-        if let block = springs.first {
-            let springPath = try await SpringRenderPath(block: block, sampleRate: outputFormat.sampleRate)
-            if let mix = block.initialValues[.mix] { springPath.setMix(mix) }
-            spring = springPath
+        let eq = blocks.first(where: { $0.kind == .threeBandEQ }).map(ThreeBandEQ.init)
+        let spring: SpringRenderNode?
+        if let block = blocks.first(where: { $0.kind == .spring }) {
+            spring = try await SpringRenderNode(block: block, sampleRate: outputFormat.sampleRate)
         } else {
             spring = nil
         }
-        try Task.checkCancellation()
-        let runtime = AmpRuntime(
-            ampID: definition.id, nam: nam, path: path, volumeAddress: address, drive: drive, spring: spring
-        )
-        runtime.apply(values)
-        if let address, values[address] == nil, let fallback = volume?.initialValues[.volume] {
-            runtime.setParameter(address, to: fallback)
+        let volume: AmpVolumeNode?
+        if let block = blocks.first(where: { $0.kind == .ampVolume }) {
+            volume = try await AmpVolumeNode(block: block)
+        } else {
+            volume = nil
         }
+        try Task.checkCancellation()
+        let runtime = AmpRuntime(ampID: definition.id, path: path, drive: drive, eq: eq, spring: spring, volume: volume)
+        runtime.apply(values)
         return runtime
     }
 
@@ -83,38 +79,48 @@ struct AmpRuntime {
             engine.attach(drive.audioUnit)
             engine.connect(drive.audioUnit, to: path.inputNode, format: path.inputFormat)
         }
-        spring?.attach(to: engine, source: path.outputNode, format: path.outputFormat)
+        if let eq {
+            engine.attach(eq.audioUnit)
+            engine.connect(path.outputNode, to: eq.audioUnit, format: path.outputFormat)
+        }
+        if let spring {
+            engine.attach(spring.audioUnit)
+            engine.connect(postEQNode, to: spring.audioUnit, format: path.outputFormat)
+        }
+        if let volume {
+            engine.attach(volume.audioUnit)
+            engine.connect(postSpringNode, to: volume.audioUnit, format: outputFormat)
+        }
     }
 
     func detach(from engine: AVAudioEngine) {
-        spring?.detach(from: engine)
+        if let volume { engine.detach(volume.audioUnit) }
+        if let spring { engine.detach(spring.audioUnit) }
+        if let eq { engine.detach(eq.audioUnit) }
         if let drive { engine.detach(drive.audioUnit) }
         path.detach(from: engine)
     }
 
     func setParameter(_ address: ParameterAddress, to value: ParameterValue) {
         drive?.setParameter(address, to: value)
+        eq?.setParameter(address, to: value)
         if let spring, address == spring.mixAddress {
             spring.setMix(value)
             return
         }
-        guard address == volumeAddress, case let .number(level) = value,
-              let gain = BlockKind.levelGain(for: level) else { return }
-
-        if let spring {
-            spring.setVolume(Float(gain))
-        } else {
-            nam.setOutputGain(Float(gain))
+        if let volume, address == volume.address {
+            volume.setVolume(value)
         }
     }
 
     func apply(_ values: [ParameterAddress: ParameterValue]) {
         drive?.apply(values)
+        eq?.apply(values)
         if let spring, let mix = values[spring.mixAddress] {
             spring.setMix(mix)
         }
-        if let address = volumeAddress, let value = values[address] {
-            setParameter(address, to: value)
+        if let volume, let value = values[volume.address] {
+            volume.setVolume(value)
         }
     }
 }

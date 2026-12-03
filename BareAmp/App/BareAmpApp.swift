@@ -35,32 +35,36 @@ private struct RigRootView: View {
     }
 
     var body: some View {
-        VStack {
-            Text("BareAmp")
-                .accessibilityIdentifier("app-title")
+        ScrollView {
+            VStack {
+                Text("BareAmp")
+                    .accessibilityIdentifier("app-title")
 
-            if let amp = rig.selectedAmp {
-                Text(amp.name)
-            }
-
-            AudioInputStatusView(rig: rig)
-                .padding()
-
-            if let drive = rig.selectedAmp?.blocks.first(where: { $0.kind == .ts9 }) {
-                TS9ControlsView(rig: rig, block: drive)
-                    .padding(.horizontal)
-            }
-
-            if let spring = rig.selectedAmp?.blocks.first(where: { $0.kind == .spring }) {
-                GroupBox("Spring") {
-                    AmpParameterSlider(rig: rig, block: spring, id: .mix, title: "Mix")
+                if let amp = rig.selectedAmp {
+                    Text(amp.name)
                 }
-                .padding(.horizontal)
-            }
 
-            if !rig.hasSelectedModel {
-                Text("Twin Clean model unavailable")
+                AudioInputStatusView(rig: rig)
+                    .padding()
+
+                if let amp = rig.selectedAmp, case let .standard(groups) = amp.panel {
+                    ForEach(groups.indices, id: \.self) { index in
+                        let group = groups[index]
+                        GroupBox(group.label) {
+                            ForEach(group.controls, id: \.address) { control in
+                                AmpParameterControl(rig: rig, control: control)
+                            }
+                        }
+                    }
+                }
+
+                if !rig.hasSelectedModel {
+                    Text("Twin Clean model unavailable")
+                }
             }
+            .padding()
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
         .task { rig.start() }
         .onChange(of: scenePhase) { _, phase in
@@ -73,50 +77,40 @@ private struct RigRootView: View {
     }
 }
 
-private struct TS9ControlsView: View {
+private struct AmpParameterControl: View {
     @ObservedObject var rig: RigSession
-    let block: BlockDefinition
+    let control: AmpControl
 
     var body: some View {
-        GroupBox("TS-9") {
-            let enabled = ParameterAddress(blockID: block.id, parameterID: .enabled)
-            Toggle("Overdrive", isOn: Binding(
-                get: { rig.ampParameter(at: enabled) == .toggle(true) },
-                set: { value in
-                    rig.setAmpParameter(enabled, to: .toggle(value))
-                    rig.finishParameterEdit()
+        let address = control.address
+        if let definition = rig.selectedAmp?.parameter(at: address),
+           let value = rig.ampParameter(at: address) {
+            switch (definition, value) {
+            case (.toggle, let .toggle(enabled)):
+                Toggle(control.label, isOn: Binding(
+                    get: { enabled },
+                    set: { value in
+                        rig.setAmpParameter(address, to: .toggle(value))
+                        rig.finishParameterEdit()
+                    }
+                ))
+            case (let .number(_, range, step), let .number(number)):
+                HStack {
+                    Text(control.label)
+                    Slider(
+                        value: Binding(get: { number }, set: { rig.setAmpParameter(address, to: .number($0)) }),
+                        in: range, step: step
+                    ) {
+                        Text(control.label)
+                    } onEditingChanged: { editing in
+                        if !editing { rig.finishParameterEdit() }
+                    }
+                    Text(definition.displayText(for: value) ?? "")
+                        .monospacedDigit()
+                        .accessibilityHidden(true)
                 }
-            ))
-            AmpParameterSlider(rig: rig, block: block, id: .drive, title: "Drive")
-            AmpParameterSlider(rig: rig, block: block, id: .level, title: "Level")
-        }
-    }
-}
-
-private struct AmpParameterSlider: View {
-    @ObservedObject var rig: RigSession
-    let block: BlockDefinition
-    let id: ParameterID
-    let title: String
-
-    var body: some View {
-        let address = ParameterAddress(blockID: block.id, parameterID: id)
-        if let definition = block.kind.parameters[id],
-           case let .number(_, range, step) = definition,
-           case let .number(value)? = rig.ampParameter(at: address) {
-            HStack {
-                Text(title)
-                Slider(
-                    value: Binding(get: { value }, set: { rig.setAmpParameter(address, to: .number($0)) }),
-                    in: range, step: step
-                ) {
-                    Text(title)
-                } onEditingChanged: { editing in
-                    if !editing { rig.finishParameterEdit() }
-                }
-                Text(definition.displayText(for: .number(value)) ?? "")
-                    .monospacedDigit()
-                    .accessibilityHidden(true)
+            default:
+                EmptyView()
             }
         }
     }

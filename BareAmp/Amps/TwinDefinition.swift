@@ -1,6 +1,8 @@
 extension AmpDefinition {
+    static let twinID = "twin-reverb-65"
+
     static let twin = AmpDefinition(
-        id: "twin",
+        id: twinID,
         name: "’65 Twin Reverb",
         blocks: [
             BlockDefinition(
@@ -17,7 +19,7 @@ extension AmpDefinition {
         ],
         panel: .standard([
             AmpControlGroup(label: "Drive", controls: [
-                control("ts9", .enabled, "Drive"),
+                control("ts9", .enabled, "Drive on"),
                 control("ts9", .drive, "Drive"),
                 control("ts9", .level, "Level")
             ]),
