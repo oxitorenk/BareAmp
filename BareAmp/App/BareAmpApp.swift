@@ -4,8 +4,14 @@ import SwiftUI
 struct BareAmpApp: App {
     var body: some Scene {
         WindowGroup {
-            Text("BareAmp")
-                .accessibilityIdentifier("app-title")
+            VStack {
+                Text("BareAmp")
+                    .accessibilityIdentifier("app-title")
+
+                if TwinModel.url() == nil {
+                    Text("Twin Clean model unavailable")
+                }
+            }
         }
     }
 }

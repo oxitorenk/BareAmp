@@ -24,6 +24,11 @@ targets:
       - path: ThirdPartyNotices
         type: folder
         buildPhase: resources
+    postBuildScripts:
+      - name: Stage private Twin model
+        script: '"$SRCROOT/scripts/stage-private-twin.sh"'
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
