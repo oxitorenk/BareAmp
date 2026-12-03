@@ -20,7 +20,7 @@ run xcodebuild -project BareAmp.xcodeproj -scheme BareAmp -configuration Debug \
     BAREAMP_PRIVATE_TWIN=YES -allowProvisioningUpdates build
 
 app="$derived_data/Build/Products/Debug-iphoneos/BareAmp.app"
-cmp LocalAssets/Twin/twin-clean.nam "$app/PrivateAssets/twin/twin-clean.nam"
+cmp LocalAssets/Twin/twin-clean.nam "$app/PrivateAssets/twin-reverb-65/twin-clean.nam"
 if xattr -p com.apple.FinderInfo "$app" >/dev/null 2>&1; then
     xattr -d com.apple.FinderInfo "$app"
 fi

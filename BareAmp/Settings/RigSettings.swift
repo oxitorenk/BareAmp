@@ -142,6 +142,10 @@ struct RigSettings: Codable {
         ) {
             ampValues = savedAmps.values.mapValues { $0.values.mapValues(\.values) }
         }
+        if ampID == "twin" { ampID = AmpDefinition.twinID }
+        if let legacyTwin = ampValues.removeValue(forKey: "twin"), ampValues[AmpDefinition.twinID] == nil {
+            ampValues[AmpDefinition.twinID] = legacyTwin
+        }
         listeningEnabled = try? values.decode(Bool.self, forKey: .listeningEnabled)
     }
 }

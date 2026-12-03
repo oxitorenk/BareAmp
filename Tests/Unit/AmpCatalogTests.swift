@@ -26,8 +26,8 @@ final class AmpCatalogTests: XCTestCase {
 
     func testProductionRegistersOnlyTwinAndKeepsPanelOrderIndependent() throws {
         let catalog = try AmpCatalog.production()
-        let twin = try XCTUnwrap(catalog.amp(id: "twin"))
-        XCTAssertEqual(catalog.amps.map(\.id), ["twin"])
+        let twin = try XCTUnwrap(catalog.amp(id: AmpDefinition.twinID))
+        XCTAssertEqual(catalog.amps.map(\.id), [AmpDefinition.twinID])
         XCTAssertEqual(twin.blocks.map(\.kind), [.ts9, .nam, .threeBandEQ, .spring, .ampVolume])
         XCTAssertEqual(twin.blocks.first?.initialValues[.enabled], .toggle(false))
 

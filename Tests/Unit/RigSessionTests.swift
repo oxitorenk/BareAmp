@@ -10,7 +10,7 @@ final class RigSessionTests: XCTestCase {
     func testFreshInstallUsesSoundDefaultsAndWaitsForAnExplicitStart() throws {
         let (rig, host, _) = try makeRig()
         rig.start()
-        XCTAssertEqual(rig.selectedAmp?.id, "twin")
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
         XCTAssertEqual(rig.globals, GlobalSettings())
         XCTAssertEqual(rig.rememberedInput, .firstAvailable)
         XCTAssertEqual(rig.ampParameter(at: volume), .number(5))
@@ -21,7 +21,7 @@ final class RigSessionTests: XCTestCase {
 
         rig.resumeListening()
         XCTAssertEqual(host.starts.count, 1)
-        XCTAssertEqual(host.starts.first?.amp.definition.id, "twin")
+        XCTAssertEqual(host.starts.first?.amp.definition.id, AmpDefinition.twinID)
         XCTAssertEqual(host.starts.first?.amp.values[volume], .number(5))
     }
 
@@ -56,7 +56,7 @@ final class RigSessionTests: XCTestCase {
     func testLegacyAndInvalidFieldsRestoreIndependently() throws {
         let (rig, _, store) = try makeRig(json: """
         {
-          "ampID": "removed-amp",
+          "ampID": "twin",
           "usbInput": {"channel":-9},
           "globals": {"inputGainDB": 100, "outputGainDB": -5, "gate": -100},
           "ampValues": {
@@ -72,7 +72,7 @@ final class RigSessionTests: XCTestCase {
         }
         """)
 
-        XCTAssertEqual(rig.selectedAmp?.id, "twin")
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
         XCTAssertEqual(rig.rememberedInput, .firstAvailable)
         XCTAssertEqual(rig.globals.inputGainDB, 0)
         XCTAssertEqual(rig.globals.outputGainDB, -5)
@@ -87,14 +87,14 @@ final class RigSessionTests: XCTestCase {
         let saved = store.load()
         XCTAssertEqual(saved.version, 1)
         XCTAssertNil(saved.ampValues["removed-amp"])
-        XCTAssertNil(saved.ampValues["twin"]?["old-block"])
-        XCTAssertNil(saved.ampValues["twin"]?["volume"]?["old-param"])
+        XCTAssertNil(saved.ampValues[AmpDefinition.twinID]?["old-block"])
+        XCTAssertNil(saved.ampValues[AmpDefinition.twinID]?["volume"]?["old-param"])
     }
 
     func testUnreadableOrFuturePayloadRestoresDefaults() throws {
         for json in ["{ broken data", #"{"version":99,"globals":{"inputGainDB":7}}"#] {
             let (rig, _, _) = try makeRig(json: json)
-            XCTAssertEqual(rig.selectedAmp?.id, "twin")
+            XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
             XCTAssertEqual(rig.globals, GlobalSettings())
         }
     }
@@ -109,10 +109,10 @@ final class RigSessionTests: XCTestCase {
         host.prepareAmp = { _ in throw TestFailure.modelUnavailable }
         await rig.selectAmp("second")
 
-        XCTAssertEqual(rig.selectedAmp?.id, "twin")
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
         XCTAssertEqual(rig.ampParameter(at: volume), .number(6.4))
-        XCTAssertEqual(store.load().ampID, "twin")
-        XCTAssertEqual(host.activeAmpID, "twin")
+        XCTAssertEqual(store.load().ampID, AmpDefinition.twinID)
+        XCTAssertEqual(host.activeAmpID, AmpDefinition.twinID)
         XCTAssertNotNil(rig.ampSwitchError)
     }
 
@@ -126,11 +126,11 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(rig.ampParameter(at: volume), .number(5))
         rig.setAmpParameter(volume, to: .number(2))
 
-        await rig.selectAmp("twin")
+        await rig.selectAmp(AmpDefinition.twinID)
         XCTAssertEqual(rig.ampParameter(at: volume), .number(7))
-        XCTAssertEqual(host.activeAmpID, "twin")
+        XCTAssertEqual(host.activeAmpID, AmpDefinition.twinID)
         XCTAssertEqual(store.load().ampValues["second"]?["volume"]?["volume"], .number(2))
-        XCTAssertEqual(store.load().ampValues["twin"]?["volume"]?["volume"], .number(7))
+        XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["volume"]?["volume"], .number(7))
     }
 
     func testNewerAmpSelectionCancelsAnOlderPreparation() async throws {
@@ -151,7 +151,7 @@ final class RigSessionTests: XCTestCase {
 
         let first = Task { await rig.selectAmp("second") }
         await fulfillment(of: [preparing], timeout: 2)
-        XCTAssertEqual(rig.selectedAmp?.id, "twin")
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
 
         await rig.selectAmp("third")
         release?.resume()
@@ -172,11 +172,11 @@ final class RigSessionTests: XCTestCase {
         rig.setGlobal(.inputGainDB(3))
         rig.setAmpParameter(volume, to: .number(.infinity))
         rig.setGlobal(.outputGainDB(.nan))
-        XCTAssertEqual(store.load().ampValues["twin"]?["volume"]?["volume"], .number(5))
+        XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["volume"]?["volume"], .number(5))
         XCTAssertEqual(store.load().globals.inputGainDB, 0)
 
         rig.finishParameterEdit()
-        XCTAssertEqual(store.load().ampValues["twin"]?["volume"]?["volume"], .number(6.5))
+        XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["volume"]?["volume"], .number(6.5))
         XCTAssertEqual(store.load().globals.inputGainDB, 3)
         XCTAssertEqual(store.load().globals.outputGainDB, 0)
 

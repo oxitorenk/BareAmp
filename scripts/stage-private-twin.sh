@@ -1,12 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-private_directory="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/PrivateAssets/twin"
+private_root="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/PrivateAssets"
+private_directory="$private_root/twin-reverb-65"
 destination="$private_directory/twin-clean.nam"
-# An incremental public build can reuse the previous Debug app directory.
-if [[ -e "$destination" || -L "$destination" ]]; then
-    unlink "$destination"
-fi
+# An incremental public build can reuse a Debug bundle under either catalog ID.
+for model in "$destination" "$private_root/twin/twin-clean.nam"; do
+    if [[ -e "$model" || -L "$model" ]]; then
+        unlink "$model"
+    fi
+done
 
 [[ ${CONFIGURATION:-} == Debug && ${ACTION:-} == build && ${BAREAMP_PRIVATE_TWIN:-NO} == YES ]] || exit 0
 
