@@ -9,4 +9,4 @@ result_dir=$(mktemp -d "$PWD/.build/test.XXXXXX")
 result_bundle="$result_dir/BareAmp.xcresult"
 run xcodebuild -project BareAmp.xcodeproj -scheme BareAmp -configuration Debug \
     -destination "$destination" -derivedDataPath "$derived_data" \
-    -parallel-testing-enabled NO -resultBundlePath "$result_bundle" test
+    -parallel-testing-enabled NO -resultBundlePath "$result_bundle" BAREAMP_PRIVATE_TWIN=NO test
