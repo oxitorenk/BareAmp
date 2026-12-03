@@ -1,0 +1,189 @@
+#import "BAGainAudioUnit.h"
+
+#import <AudioToolbox/AUAudioUnitImplementation.h>
+#import <AVFoundation/AVFoundation.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <vector>
+
+namespace {
+
+static_assert(std::atomic<float>::is_always_lock_free);
+
+struct GainRenderState {
+    std::array<std::vector<float>, 2> input, output;
+    std::atomic<float> target{1};
+    std::atomic<float> peak{0};
+    float gain = 1;
+    float rampTarget = 1;
+    float step = 0;
+    AUAudioFrameCount remaining = 0;
+    AUAudioFrameCount rampFrames = 0;
+    AUAudioFrameCount capacity = 0;
+    UInt32 channels = 0;
+    double sampleRate = 0;
+};
+
+// AudioBufferList declares a trailing array of one buffer.
+struct StereoBufferList {
+    UInt32 count;
+    AudioBuffer buffers[2];
+};
+static_assert(offsetof(StereoBufferList, buffers) == offsetof(AudioBufferList, mBuffers));
+
+bool supportsFormat(AVAudioFormat *format)
+{
+    return (format.channelCount == 1 || format.channelCount == 2)
+        && format.commonFormat == AVAudioPCMFormatFloat32 && !format.interleaved
+        && format.sampleRate > 0;
+}
+
+} // namespace
+
+@implementation BAGainAudioUnit {
+    AUAudioUnitBusArray *_inputs;
+    AUAudioUnitBusArray *_outputs;
+    GainRenderState _state;
+}
+
++ (AudioComponentDescription)registerGain
+{
+    AudioComponentDescription description = {kAudioUnitType_Effect, 'bGan', 'BrAm', 0, 0};
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [AUAudioUnit registerSubclass:BAGainAudioUnit.class
+               asComponentDescription:description name:@"BareAmp: Gain" version:1];
+    });
+    return description;
+}
+
+- (instancetype)initWithComponentDescription:(AudioComponentDescription)description
+                                       options:(AudioComponentInstantiationOptions)options
+                                         error:(NSError **)error
+{
+    self = [super initWithComponentDescription:description options:options error:error];
+    if (!self) return nil;
+
+    AVAudioFormat *format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000 channels:1];
+    AUAudioUnitBus *input = [[AUAudioUnitBus alloc] initWithFormat:format error:error];
+    if (!input) return nil;
+    AUAudioUnitBus *output = [[AUAudioUnitBus alloc] initWithFormat:format error:error];
+    if (!output) return nil;
+
+    _inputs = [[AUAudioUnitBusArray alloc] initWithAudioUnit:self busType:AUAudioUnitBusTypeInput busses:@[input]];
+    _outputs = [[AUAudioUnitBusArray alloc] initWithAudioUnit:self busType:AUAudioUnitBusTypeOutput busses:@[output]];
+    return self;
+}
+
+- (AUAudioUnitBusArray *)inputBusses { return _inputs; }
+- (AUAudioUnitBusArray *)outputBusses { return _outputs; }
+
+- (float)targetGain { return _state.target.load(std::memory_order_relaxed); }
+- (void)setTargetGain:(float)gain { _state.target.store(gain, std::memory_order_relaxed); }
+
+- (float)peakDecibels
+{
+    return 20 * std::log10(std::max(0.001f, _state.peak.load(std::memory_order_relaxed)));
+}
+
+- (BOOL)shouldChangeToFormat:(AVAudioFormat *)format forBus:(AUAudioUnitBus *)bus
+{
+    return supportsFormat(format) && [super shouldChangeToFormat:format forBus:bus];
+}
+
+- (BOOL)allocateRenderResourcesAndReturnError:(NSError **)error
+{
+    AVAudioFormat *format = _inputs[0].format;
+    if (!supportsFormat(format) || ![format isEqual:_outputs[0].format]) {
+        if (error) *error = [NSError errorWithDomain:NSOSStatusErrorDomain
+                                               code:kAudioUnitErr_FormatNotSupported userInfo:nil];
+        return NO;
+    }
+
+    _state.channels = format.channelCount;
+    _state.sampleRate = format.sampleRate;
+    _state.capacity = self.maximumFramesToRender;
+    _state.rampFrames = std::max(1L, std::lround(format.sampleRate * 0.01));
+    _state.gain = _state.rampTarget = self.targetGain;
+    _state.remaining = 0;
+    _state.peak.store(0, std::memory_order_relaxed);
+    try {
+        for (UInt32 channel = 0; channel < _state.channels; ++channel) {
+            _state.input[channel].resize(_state.capacity);
+            _state.output[channel].resize(_state.capacity);
+        }
+    } catch (...) {
+        if (error) *error = [NSError errorWithDomain:NSOSStatusErrorDomain
+                                               code:kAudioUnitErr_FailedInitialization userInfo:nil];
+        return NO;
+    }
+    return [super allocateRenderResourcesAndReturnError:error];
+}
+
+- (AUInternalRenderBlock)internalRenderBlock
+{
+    GainRenderState *state = &_state;
+    return ^AUAudioUnitStatus(
+        AudioUnitRenderActionFlags *flags, const AudioTimeStamp *time, AUAudioFrameCount frames,
+        NSInteger outputBus, AudioBufferList *output, const AURenderEvent *, AURenderPullInputBlock pull) {
+        if (outputBus != 0 || output->mNumberBuffers != state->channels) return kAudioUnitErr_InvalidElement;
+        if (!pull) return kAudioUnitErr_Uninitialized;
+        if (frames > state->capacity) return kAudioUnitErr_TooManyFramesToProcess;
+        if (frames == 0) return noErr;
+
+        const auto bytes = static_cast<UInt32>(frames * sizeof(float));
+        StereoBufferList input{state->channels, {}};
+        for (UInt32 channel = 0; channel < state->channels; ++channel) {
+            input.buffers[channel] = {1, bytes, state->input[channel].data()};
+        }
+
+        AudioUnitRenderActionFlags inputFlags = 0;
+        const auto status = pull(&inputFlags, time, frames, 0, reinterpret_cast<AudioBufferList *>(&input));
+        if (status != noErr) return status;
+
+        const bool silent = inputFlags & kAudioUnitRenderAction_OutputIsSilence;
+        const float *source[2] = {};
+        float *destination[2] = {};
+        for (UInt32 channel = 0; channel < state->channels; ++channel) {
+            const auto& in = input.buffers[channel];
+            auto& out = output->mBuffers[channel];
+            if ((!silent && (!in.mData || in.mDataByteSize < bytes))
+                || (out.mData && out.mDataByteSize < bytes)) return kAudioUnitErr_InvalidPropertyValue;
+            if (!out.mData) out.mData = state->output[channel].data();
+            out.mDataByteSize = bytes;
+            source[channel] = static_cast<const float *>(in.mData);
+            destination[channel] = static_cast<float *>(out.mData);
+        }
+
+        const float target = state->target.load(std::memory_order_relaxed);
+        if (target != state->rampTarget) {
+            state->rampTarget = target;
+            state->remaining = state->rampFrames;
+            state->step = (target - state->gain) / state->remaining;
+        }
+
+        float peak = 0;
+        for (AUAudioFrameCount frame = 0; frame < frames; ++frame) {
+            if (state->remaining > 0) {
+                state->gain = --state->remaining == 0 ? state->rampTarget : state->gain + state->step;
+            }
+            for (UInt32 channel = 0; channel < state->channels; ++channel) {
+                const float sample = silent ? 0 : source[channel][frame] * state->gain;
+                destination[channel][frame] = sample;
+                peak = std::max(peak, std::abs(sample));
+            }
+        }
+
+        // Hold short peaks between display reads, releasing at 120 dB per second.
+        const float release = std::exp(-6 * std::log(10.0) * frames / state->sampleRate);
+        const float previous = state->peak.load(std::memory_order_relaxed);
+        state->peak.store(std::max(peak, previous * release), std::memory_order_relaxed);
+        if (peak == 0) *flags |= kAudioUnitRenderAction_OutputIsSilence;
+        else *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
+        return noErr;
+    };
+}
+@end

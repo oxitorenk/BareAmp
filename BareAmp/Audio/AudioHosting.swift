@@ -41,6 +41,7 @@ enum RigAudioChange {
 protocol AudioHosting: AnyObject {
     var stateUpdates: AnyPublisher<AudioHostState, Never> { get }
     var inputLevel: Double { get }
+    var outputLevel: Double { get }
 
     func start(configuration: RigAudioConfiguration)
     func stop()
