@@ -1,0 +1,51 @@
+import Combine
+import Foundation
+
+struct AudioInputRoute: Equatable {
+    let inputID: String
+    let inputName: String
+    let inputChannels: Int
+    let selectedChannel: Int
+    let sampleRate: Double
+    let bufferDuration: TimeInterval
+}
+
+enum AudioHostState: Equatable {
+    case stopped
+    case preparing
+    case waitingForUSB
+    case permissionDenied
+    case interrupted
+    case active(AudioInputRoute)
+    case failed(String)
+}
+
+struct AmpAudioConfiguration {
+    let definition: AmpDefinition
+    var values: [ParameterAddress: ParameterValue]
+}
+
+struct RigAudioConfiguration {
+    var amp: AmpAudioConfiguration
+    var input: USBInputSelection
+    var globals: GlobalSettings
+}
+
+enum RigAudioChange {
+    case global(GlobalCommand)
+    case ampParameter(ParameterAddress, ParameterValue)
+}
+
+@MainActor
+protocol AudioHosting: AnyObject {
+    var stateUpdates: AnyPublisher<AudioHostState, Never> { get }
+    var inputLevel: Double { get }
+
+    func start(configuration: RigAudioConfiguration)
+    func stop()
+    /// Keep the previous rig until this operation succeeds. Check cancellation before committing a replacement.
+    func replaceAmp(with configuration: AmpAudioConfiguration) async throws
+    func selectInputChannel(_ selection: USBInputSelection)
+    func apply(_ change: RigAudioChange)
+    func recoverPermissionIfGranted()
+}

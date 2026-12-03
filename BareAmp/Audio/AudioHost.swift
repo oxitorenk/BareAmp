@@ -3,28 +3,14 @@ import AVFoundation
 import Combine
 
 @MainActor
-final class AudioHost: ObservableObject {
-    struct Route {
-        let inputID: String
-        let inputName: String
-        let inputChannels: Int
-        let sampleRate: Double
-        let bufferDuration: TimeInterval
-    }
+final class AudioHost: AudioHosting {
+    @Published private var state: AudioHostState = .waitingForUSB
+    private var isListeningRequested = false
+    private var configuration: RigAudioConfiguration?
 
-    enum State {
-        case stopped
-        case preparing
-        case waitingForUSB
-        case permissionDenied
-        case interrupted
-        case active(Route)
-        case failed(String)
+    var stateUpdates: AnyPublisher<AudioHostState, Never> {
+        $state.eraseToAnyPublisher()
     }
-
-    @Published private(set) var state: State = .waitingForUSB
-    @Published private(set) var selectedChannel = 1
-    @Published private(set) var isListeningRequested = false
 
     private let audioKit = AudioEngine()
     private let session = AVAudioSession.sharedInstance()
@@ -74,7 +60,8 @@ final class AudioHost: ObservableObject {
         return Double(min(max(graph.peakDecibels + 80, 0), 80)) / 80
     }
 
-    func start() {
+    func start(configuration: RigAudioConfiguration) {
+        self.configuration = configuration
         isListeningRequested = true
         refreshRoute()
     }
@@ -87,14 +74,27 @@ final class AudioHost: ObservableObject {
         state = .stopped
     }
 
-    func selectInputChannel(_ channel: Int) {
-        guard case let .active(route) = state,
-              channel != selectedChannel,
-              (1...route.inputChannels).contains(channel) else { return }
+    func replaceAmp(with configuration: AmpAudioConfiguration) async throws {
+        try Task.checkCancellation()
+        self.configuration?.amp = configuration
+    }
 
-        selectedChannel = channel
+    func selectInputChannel(_ selection: USBInputSelection) {
+        configuration?.input = selection
+        guard case let .active(route) = state,
+              route.selectedChannel != selection.channel || route.inputID != selection.portID else { return }
+
         // A live matrix update interpolates between crosspoints and briefly mixes both inputs.
         refreshRoute()
+    }
+
+    func apply(_ change: RigAudioChange) {
+        switch change {
+        case let .global(command):
+            configuration?.globals.apply(command)
+        case let .ampParameter(address, value):
+            configuration?.amp.values[address] = value
+        }
     }
 
     func recoverPermissionIfGranted() {
@@ -156,9 +156,11 @@ final class AudioHost: ObservableObject {
                 sessionActive = true
             }
 
+            let availableUSB = session.availableInputs?.filter { $0.portType == .usbAudio } ?? []
             let currentUSB = session.currentRoute.inputs.first { $0.portType == .usbAudio }
-            let availableUSB = session.availableInputs?.first { $0.portType == .usbAudio }
-            guard let usb = currentUSB ?? availableUSB else {
+            let inputChoice = configuration?.input ?? .firstAvailable
+            let preferredUSB = availableUSB.first { $0.uid == inputChoice.portID }
+            guard let usb = preferredUSB ?? currentUSB ?? availableUSB.first else {
                 deactivateSession()
                 state = .waitingForUSB
                 return
@@ -191,17 +193,16 @@ final class AudioHost: ObservableObject {
                 return
             }
 
-            let route = Route(
+            let selectedChannel = (inputChoice.portID == nil || inputChoice.portID == usb.uid)
+                && (1...Int(format.channelCount)).contains(inputChoice.channel) ? inputChoice.channel : 1
+            let route = AudioInputRoute(
                 inputID: usb.uid,
                 inputName: usb.portName,
                 inputChannels: Int(format.channelCount),
+                selectedChannel: selectedChannel,
                 sampleRate: session.sampleRate,
                 bufferDuration: session.ioBufferDuration
             )
-            if selectedChannel > route.inputChannels {
-                selectedChannel = 1
-            }
-
             engine.prepare()
             try candidate.prepare(channel: selectedChannel)
             try engine.start()

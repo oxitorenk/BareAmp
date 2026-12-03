@@ -1,12 +1,12 @@
 import SwiftUI
 
 struct AudioInputStatusView: View {
-    @ObservedObject var host: AudioHost
+    @ObservedObject var rig: RigSession
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            switch host.state {
+            switch rig.state {
             case .stopped:
                 Text("USB input stopped")
             case .preparing:
@@ -29,30 +29,30 @@ struct AudioInputStatusView: View {
                 Text("\(route.inputChannels) inputs · \(Int(route.sampleRate)) Hz · \(Int((route.sampleRate * route.bufferDuration).rounded())) frames")
                     .font(.caption)
                 Picker("USB input channel", selection: Binding(
-                    get: { host.selectedChannel },
-                    set: { host.selectInputChannel($0) }
+                    get: { route.selectedChannel },
+                    set: { rig.selectInputChannel($0) }
                 )) {
                     ForEach(1...route.inputChannels, id: \.self) { channel in
                         Text("Input \(channel)").tag(channel)
                     }
                 }
                 TimelineView(.periodic(from: .now, by: 1.0 / 30)) { _ in
-                    ProgressView(value: host.inputLevel) {
+                    ProgressView(value: rig.inputLevel) {
                         Text("Input level")
                     }
                 }
             }
 
             HStack {
-                if host.isListeningRequested {
-                    Button("Stop input", action: host.stop)
+                if rig.isListeningRequested {
+                    Button("Stop input", action: rig.stopListening)
                 } else {
-                    Button("Start input", action: host.start)
+                    Button("Start input", action: rig.resumeListening)
                 }
-                if host.isListeningRequested {
-                    switch host.state {
+                if rig.isListeningRequested {
+                    switch rig.state {
                     case .waitingForUSB, .failed:
-                        Button("Retry", action: host.start)
+                        Button("Retry", action: rig.resumeListening)
                     default:
                         EmptyView()
                     }
