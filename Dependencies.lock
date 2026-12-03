@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "scope": "Pins and notices for planned integrations. The project currently builds without third-party code. Each integration must record its actual imported files and modifications here.",
+  "sources": [
+    {
+      "name": "AudioKit",
+      "upstream": "https://github.com/AudioKit/AudioKit",
+      "commit": "c358c15fdcdd0e78c4b4988f5c532c7cfb5c2eeb",
+      "plannedPaths": ["Package.swift", "Package@swift-6.1.swift", "Sources/AudioKit/"],
+      "license": "MIT",
+      "notices": ["AudioKit-MIT.txt"],
+      "localModifications": [],
+      "notes": "The Swift package has no remote package dependencies. Its production resource directory contains PrivacyInfo.xcprivacy. The test target and playground are outside the app product."
+    },
+    {
+      "name": "NeuralAmpModelerCore",
+      "upstream": "https://github.com/sdatkinson/NeuralAmpModelerCore",
+      "commit": "d3189ed482ded880c128bf312941266c4fa5ceec",
+      "plannedPaths": ["NAM/"],
+      "license": "MIT",
+      "notices": ["NAM-Core-MIT.txt"],
+      "localModifications": [],
+      "notes": "Compile the required runtime and architecture registration units. Exclude examples, models, audio, and tools. The Eigen gitlink, JSON header, and AudioDSPTools provenance are tracked separately."
+    },
+    {
+      "name": "Eigen for NAM",
+      "upstream": "https://gitlab.com/libeigen/eigen",
+      "commit": "bc3b39870ecb690a623a3f49149a358b95c5781d",
+      "parentPath": "NeuralAmpModelerCore:Dependencies/eigen",
+      "plannedPaths": ["Eigen/"],
+      "license": "Primarily MPL-2.0, with file-specific permissive notices",
+      "notices": ["Eigen-MPL-2.0.txt", "Eigen-BSD.txt", "Eigen-MINPACK.txt", "Eigen-Apache-2.0.txt"],
+      "localModifications": [],
+      "notes": "Preserve file headers and the exact corresponding covered source for binary releases. Keep the required header set separate from BareAmp-owned sources."
+    },
+    {
+      "name": "nlohmann/json as vendored by NAM",
+      "upstream": "https://github.com/sdatkinson/NeuralAmpModelerCore",
+      "commit": "d3189ed482ded880c128bf312941266c4fa5ceec",
+      "plannedPaths": ["Dependencies/nlohmann/json.hpp"],
+      "license": "MIT",
+      "notices": ["nlohmann-json-MIT.txt"],
+      "localModifications": [],
+      "notes": "The pinned amalgamation identifies itself as version 3.12.0. Preserve this exact vendored header and its individual SPDX copyright statements."
+    },
+    {
+      "name": "AudioDSPTools WAV provenance",
+      "upstream": "https://github.com/sdatkinson/AudioDSPTools",
+      "commit": "0827c6c2fc0deced568536142ea86f189e0b98a1",
+      "parentPath": "NeuralAmpModelerCore:Dependencies/AudioDSPTools",
+      "referencePaths": ["dsp/wav.cpp"],
+      "license": "MIT",
+      "notices": ["AudioDSPTools-MIT.txt"],
+      "localModifications": [],
+      "notes": "NAM/NAM/wav.cpp follows this implementation's format and scaling. The submodule itself is not a required linked library for the pinned NAM runtime."
+    },
+    {
+      "name": "AudioDSPTools resampling provenance",
+      "upstream": "https://github.com/sdatkinson/AudioDSPTools",
+      "commit": "844680d118f0317565132c3c5e3aca5f5c976e7a",
+      "referencePaths": ["dsp/Resample.h"],
+      "license": "MIT",
+      "notices": ["AudioDSPTools-MIT.txt"],
+      "localModifications": [],
+      "notes": "NAM/linear.cpp names this exact revision as the source of adapted resampling code."
+    },
+    {
+      "name": "AudioTK TS9",
+      "upstream": "https://github.com/AudioTK/AudioTK",
+      "commit": "dba42eea68534501efe74692b74edf4792cca231",
+      "plannedPaths": ["ATK/Distortion/TS9OverdriveFilter.cpp", "ATK/Distortion/TS9OverdriveFilter.h", "ATK/Utility/ScalarNewtonRaphson.h", "ATK/Utility/fmath.h"],
+      "referencePaths": ["ATK/Core/BaseFilter.cpp", "ATK/Core/BaseFilter.h", "ATK/Core/TypedBaseFilter.h", "ATK/Core/TypedBaseFilter.hxx", "tests/Distortion/TS9OverdriveFilter.cpp"],
+      "license": "BSD-3-Clause",
+      "notices": ["AudioTK-BSD-3-Clause.txt", "fmath-BSD-3-Clause.txt"],
+      "localModifications": [],
+      "notes": "fmath.h credits herumi under modified BSD. The original pipeline uses GSL and Boost headers. Threading, profiling, Python, and AudioTK's Eigen submodule are outside the TS9 circuit scope. Confirm the minimal header closure against the implementation on card 11."
+    },
+    {
+      "name": "AudioTK GSL",
+      "upstream": "https://github.com/mbrucher/GSL",
+      "commit": "7eb8f41af544941c712916dc0cb2c6c6ef7768ac",
+      "parentPath": "AudioTK:3rdParty/gsl",
+      "referencePaths": ["include/gsl/"],
+      "license": "MIT",
+      "notices": ["GSL-MIT.txt"],
+      "localModifications": [],
+      "notes": "Guidelines Support Library headers referenced by AudioTK's original pipeline. Reuse only if the native integration retains that dependency."
+    },
+    {
+      "name": "Boost notice for AudioTK",
+      "upstream": "https://github.com/boostorg/boost",
+      "commit": "1bed2b0712b2119f20d66c5053def9173c8462a5",
+      "referencePaths": ["LICENSE_1_0.txt"],
+      "license": "BSL-1.0",
+      "notices": ["Boost-BSL-1.0.txt"],
+      "localModifications": [],
+      "notes": "The pinned AudioTK project does not lock Boost. The original source refers to Boost.Math sign, DynamicBitset, Align, and MP11. This revision identifies the notice only. Record exact modules and revisions if card 11 imports any Boost source."
+    },
+    {
+      "name": "Airwindows PocketVerbs Spring",
+      "upstream": "https://github.com/airwindows/airwindows",
+      "commit": "3db867bb543dc19a334e77736873a3010e7ffa97",
+      "plannedPaths": ["plugins/WinVST/PocketVerbs/PocketVerbsProc.cpp"],
+      "referencePaths": ["plugins/WinVST/PocketVerbs/PocketVerbs.cpp", "plugins/WinVST/PocketVerbs/PocketVerbs.h"],
+      "license": "MIT",
+      "notices": ["Airwindows-MIT.txt"],
+      "localModifications": [],
+      "notes": "Port the Spring branch and required DSP state into native code. Keep the upstream per-file Airwindows attribution. The wrapper files are references for initialization and mode mapping only. Exclude VST wrapper and SDK."
+    },
+    {
+      "name": "TONE3000 gate",
+      "upstream": "https://github.com/tone-3000/tone3000-plugin",
+      "commit": "83dea9e8584f3d038486a49407d14010a171cdf8",
+      "plannedPaths": ["plugin/include/NoiseGate.h"],
+      "referencePaths": ["test/src/gate_tests.cpp"],
+      "license": "MIT",
+      "notices": ["TONE3000-Gate-MIT.txt"],
+      "localModifications": [],
+      "notes": "Replace JUCE buffer access and helpers with native buffers and standard C++ while retaining the gate algorithm. Exclude JUCE, plugin hosts, vendor UI, and unrelated submodules."
+    },
+    {
+      "name": "TONE3000 iOS bridge reference",
+      "upstream": "https://github.com/tone-3000/api",
+      "commit": "cc37a11f62f0d3472a3e5a1c1274664bd3a78e47",
+      "referencePaths": ["ios/App/Audio/PreviewEngine.swift", "ios/App/Support/Bridging-Header.h", "native/preview-engine/CMakeLists.txt", "native/preview-engine/preview_engine.h", "native/preview-engine/preview_engine.cpp"],
+      "license": "MIT",
+      "notices": ["TONE3000-API-MIT.txt"],
+      "localModifications": [],
+      "notes": "Reference for native bridging and registering NAM translation units. Its preview player, API, credentials, UI, and alternate NAM revision are outside the app scope."
+    }
+  ]
+}
