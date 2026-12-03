@@ -2,6 +2,8 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/build-common.sh"
 
+derived_data=${BAREAMP_DERIVED_DATA:-"$PWD/.build/TestDerivedData"}
+
 generate_project
 destination=$(ipad_destination)
 mkdir -p "$PWD/.build"
