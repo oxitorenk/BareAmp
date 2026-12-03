@@ -71,9 +71,11 @@ def main():
     prepare(
         sources["Eigen for NAM"],
         "Eigen",
-        "Eigen/Dense",
+        "unsupported/Eigen/src/FFT/kissfft_impl.h",
         {PurePosixPath(path) for path in (
-            "Eigen", "COPYING.MPL2", "COPYING.BSD", "COPYING.MINPACK", "COPYING.APACHE"
+            "Eigen", "unsupported/Eigen/FFT", "unsupported/Eigen/src/FFT/InternalHeaderCheck.h",
+            "unsupported/Eigen/src/FFT/kissfft_impl.h",
+            "COPYING.MPL2", "COPYING.BSD", "COPYING.MINPACK", "COPYING.APACHE"
         )},
     )
 

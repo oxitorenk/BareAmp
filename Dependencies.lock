@@ -31,7 +31,12 @@
       "upstream": "https://gitlab.com/libeigen/eigen",
       "commit": "bc3b39870ecb690a623a3f49149a358b95c5781d",
       "parentPath": "NeuralAmpModelerCore:Dependencies/eigen",
-      "usedPaths": ["Eigen/"],
+      "usedPaths": [
+        "Eigen/",
+        "unsupported/Eigen/FFT",
+        "unsupported/Eigen/src/FFT/InternalHeaderCheck.h",
+        "unsupported/Eigen/src/FFT/kissfft_impl.h"
+      ],
       "archive": {
         "url": "https://gitlab.com/libeigen/eigen/-/archive/bc3b39870ecb690a623a3f49149a358b95c5781d/eigen-bc3b39870ecb690a623a3f49149a358b95c5781d.tar.gz",
         "sha256": "5f6557d1aca6e959a4b955c55f2935261fd30de59c0c79e35bc6d5cbe1de22d1"
