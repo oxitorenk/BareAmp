@@ -14,7 +14,7 @@ eigen=.build/NativeSources/Eigen-bc3b39870ecb690a623a3f49149a358b95c5781d
 result=$(mktemp -d "$PWD/.build/nam-parity.XXXXXX")
 
 run xcrun clang++ -std=c++20 -O3 \
-    -DNAM_SAMPLE_FLOAT -DNAM_ENABLE_A2_FAST -DEIGEN_MPL2_ONLY -DEIGEN_DONT_PARALLELIZE -DEIGEN_NO_DEBUG \
+    -DNAM_SAMPLE_FLOAT -DNAM_ENABLE_A2_FAST -DEIGEN_MPL2_ONLY -DEIGEN_DONT_PARALLELIZE -DEIGEN_RUNTIME_NO_MALLOC \
     -I Native/NAM -I "$nam/NAM" -I "$nam/Dependencies/nlohmann" -I "$eigen" \
     Native/NAM/NAMProcessor.cpp Tests/Native/NAMParity.cpp "$nam"/NAM/*.cpp "$nam"/NAM/wavenet/*.cpp \
     -o "$result/nam-parity"

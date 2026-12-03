@@ -68,7 +68,11 @@ void verify(const std::filesystem::path& path, bareamp::NAMQuality quality)
     }
 
     renderReference(reference, input, expected);
+    Eigen::internal::set_is_malloc_allowed(false);
+    Eigen::internal::set_is_free_allowed(false);
     renderRuntime(runtime, input, actual);
+    Eigen::internal::set_is_free_allowed(true);
+    Eigen::internal::set_is_malloc_allowed(true);
 
     float maximumDifference = 0;
     float peak = 0;
@@ -87,7 +91,7 @@ void verify(const std::filesystem::path& path, bareamp::NAMQuality quality)
     std::cout << path.filename().string() << " "
               << (quality == bareamp::NAMQuality::full ? "Full" : "Lite")
               << ", " << rate << " Hz, " << length << " frames, max difference "
-              << maximumDifference << ", peak " << peak << '\n';
+              << maximumDifference << ", peak " << peak << ", Eigen heap disabled during runtime render\n";
 }
 
 } // namespace
