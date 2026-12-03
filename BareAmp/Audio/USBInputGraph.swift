@@ -97,6 +97,12 @@ final class USBInputGraph {
     func apply(_ settings: GlobalSettings) {
         inputGain.targetGain = Float(pow(10, settings.inputGainDB / 20))
         outputGain.targetGain = Float(pow(10, settings.outputGainDB / 20))
+        switch settings.gate {
+        case .off:
+            inputGain.setGateEnabled(false, thresholdDB: 0)
+        case let .thresholdDB(value):
+            inputGain.setGateEnabled(true, thresholdDB: Float(value))
+        }
     }
 
     var inputPeakDecibels: Float { inputGain.peakDecibels }

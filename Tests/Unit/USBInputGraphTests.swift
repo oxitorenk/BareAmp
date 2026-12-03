@@ -108,6 +108,118 @@ final class USBInputGraphTests: XCTestCase {
         XCTAssertEqual(gain.peakDecibels, -6.0206, accuracy: 0.01)
     }
 
+    func testGateBypassAndThresholdLeaveTheInputMeterBeforeTheGate() async throws {
+        let rate = 48_000.0
+        let frames: AVAudioFrameCount = 480
+        let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+        let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
+        let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: frames))
+        input.frameLength = frames
+        let samples = try XCTUnwrap(input.floatChannelData)[0]
+        for index in 0..<Int(frames) {
+            samples[index] = 0.002 * Float(sin(2 * .pi * 1_000 * Double(index) / rate))
+        }
+
+        let engine = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        try engine.enableManualRenderingMode(.offline, format: stereo, maximumFrameCount: frames)
+        let graph = try await USBInputGraph(inputFormat: mono, outputSampleRate: rate, allowDryOutput: true)
+        defer { engine.stop() }
+        graph.connect(in: engine, source: player)
+        engine.prepare()
+        try graph.prepare(channel: 1)
+        try engine.start()
+        player.scheduleBuffer(input, at: nil, options: .loops, completionHandler: nil)
+        player.play(at: AVAudioTime(sampleTime: 0, atRate: rate))
+
+        let output = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: frames))
+        func render() throws -> [Float] {
+            XCTAssertEqual(try engine.renderOffline(frames, to: output), .success)
+            let channels = try XCTUnwrap(output.floatChannelData)
+            return Array(UnsafeBufferPointer(start: channels[0], count: Int(output.frameLength)))
+        }
+        let bypass = try render()
+        XCTAssertEqual(bypass, Array(UnsafeBufferPointer(start: samples, count: Int(frames))))
+        let inputPeak = graph.inputPeakDecibels
+
+        var globals = GlobalSettings()
+        globals.apply(.gate(.thresholdDB(-80)))
+        graph.apply(globals)
+        _ = try render()
+        let quietThreshold = try render()
+        XCTAssertEqual(quietThreshold.map(abs).max() ?? 0, 0.002, accuracy: 0.00001)
+
+        // Both changes can arrive between callbacks. The next slice still starts from closed.
+        globals.apply(.gate(.off))
+        graph.apply(globals)
+        globals.apply(.gate(.thresholdDB(-80)))
+        graph.apply(globals)
+        let restarted = try render()
+        XCTAssertLessThan(abs(restarted[2]), abs(bypass[2]) * 0.5)
+
+        globals.apply(.gate(.thresholdDB(-20)))
+        graph.apply(globals)
+        for _ in 0..<30 { _ = try render() }
+        let highThreshold = try render()
+        XCTAssertLessThan(highThreshold.map(abs).max() ?? 1, 0.00001)
+        XCTAssertEqual(graph.inputPeakDecibels, inputPeak, accuracy: 0.01)
+        XCTAssertEqual(graph.outputPeakDecibels, -60, accuracy: 0.01)
+
+        globals.apply(.gate(.off))
+        graph.apply(globals)
+        let bypassAgain = try render()
+        XCTAssertEqual(bypassAgain, bypass)
+
+        globals.apply(.gate(.thresholdDB(-80)))
+        graph.apply(globals)
+        let reenabled = try render()
+        XCTAssertLessThan(abs(reenabled[2]), abs(bypass[2]) * 0.5)
+    }
+
+    func testClosingTheInputGatePreservesADownstreamEffectTail() async throws {
+        let rate = 48_000.0
+        let frames: AVAudioFrameCount = 480
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+        let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        input.frameLength = frames
+        let samples = try XCTUnwrap(input.floatChannelData)[0]
+        samples.update(repeating: 0, count: Int(frames))
+        samples[0] = 0.5
+
+        let engine = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        let trim = try await AVAudioUnit.instantiate(with: BAGainAudioUnit.registerGain())
+        let gate = try XCTUnwrap(trim.auAudioUnit as? BAGainAudioUnit)
+        let delay = AVAudioUnitDelay()
+        delay.delayTime = 0.1
+        delay.feedback = 50
+        delay.wetDryMix = 100
+        for node in [player, trim, delay] as [AVAudioNode] { engine.attach(node) }
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: frames)
+        engine.connect(player, to: trim, format: format)
+        engine.connect(trim, to: delay, format: format)
+        engine.connect(delay, to: engine.mainMixerNode, format: format)
+        defer { engine.stop() }
+        try engine.start()
+        schedule(input, on: player)
+        player.play(at: AVAudioTime(sampleTime: 0, atRate: rate))
+
+        let output = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        XCTAssertEqual(try engine.renderOffline(frames, to: output), .success)
+        gate.setGateEnabled(true, thresholdDB: -20)
+
+        var tail: Float = 0
+        for _ in 0..<50 {
+            XCTAssertEqual(try engine.renderOffline(frames, to: output), .success)
+            let samples = try XCTUnwrap(output.floatChannelData)[0]
+            let slice = UnsafeBufferPointer(start: samples, count: Int(output.frameLength))
+            tail = max(tail, slice.map(abs).max() ?? 0)
+        }
+        XCTAssertGreaterThan(tail, 0.01)
+        XCTAssertEqual(gate.peakDecibels, -60, accuracy: 0.01)
+    }
+
     private func checkChannel(
         _ channel: Int,
         sampleRate: Double,
