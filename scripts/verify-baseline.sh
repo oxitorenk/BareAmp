@@ -10,7 +10,7 @@ run git rev-parse HEAD
 generate_project
 run xcodebuild -resolvePackageDependencies -project BareAmp.xcodeproj -scheme BareAmp
 run scripts/build-sim.sh
-run scripts/test-sim.sh
+BAREAMP_DERIVED_DATA="$baseline/TestDerivedData" run scripts/test-sim.sh
 run scripts/build-release.sh
 
 products="$BAREAMP_DERIVED_DATA/Build/Products"

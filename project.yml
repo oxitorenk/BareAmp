@@ -1,5 +1,6 @@
 name: BareAmp
 options:
+  preGenCommand: python3 scripts/prepare-nam.py
   deploymentTarget:
     iOS: "17.0"
 configs:
@@ -35,20 +36,56 @@ targets:
         showEnvVars: false
     dependencies:
       - package: AudioKit
+      - target: BareAmpNAM
+        link: false
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.bareamp.practice
+        SWIFT_OBJC_BRIDGING_HEADER: Native/NAM/BANAMAudioUnit.h
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -force_load
+          - $(BUILT_PRODUCTS_DIR)/libBareAmpNAM.a
+          - -lc++
         TARGETED_DEVICE_FAMILY: "2"
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: Config/Info.plist
+  BareAmpNAM:
+    type: library.static
+    platform: iOS
+    sources:
+      - Native/NAM
+      - path: .build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/NAM
+        name: NAM Core
+        excludes:
+          - "**/*.h"
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "2"
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_OPTIMIZATION_LEVEL: "3"
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - $(inherited)
+          - NAM_SAMPLE_FLOAT
+          - NAM_ENABLE_A2_FAST
+          - EIGEN_MPL2_ONLY
+          - EIGEN_DONT_PARALLELIZE
+          - EIGEN_NO_DEBUG
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/NAM
+          - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/Dependencies/nlohmann
+          - $(SRCROOT)/.build/NativeSources/Eigen-bc3b39870ecb690a623a3f49149a358b95c5781d
   BareAmpTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/Unit]
+    sources:
+      - Tests/Unit
+      - path: Tests/Fixtures/test-only-linear-identity.nam
+        buildPhase: resources
     dependencies:
       - target: BareAmp
     settings:
