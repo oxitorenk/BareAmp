@@ -1,0 +1,61 @@
+BareAmp License 1.0
+Copyright (c) 2026 Oğuzhan Akbulut
+
+1. Scope and permission
+
+This license covers the BareAmp source code, documentation and other materials
+that the copyright holder makes available under it (the “Software”). Separately
+licensed material remains subject to its own terms.
+
+Subject to the conditions below, the copyright holder grants you a worldwide,
+nonexclusive, royalty-free license to use, copy, study, modify, compile,
+combine, publish and distribute the Software in source or executable form,
+including for commercial purposes. Anyone who receives a copy has the same
+permissions under this license.
+
+2. Paid distribution of an unchanged app
+
+You need the copyright holder's prior written permission to charge someone
+for a copy of, or a license to run, an executable build of the BareAmp app
+that is unchanged from a version supplied by the copyright holder or differs
+only in ways that leave its user-facing functionality materially unchanged.
+
+Changing the name, icon, colors, wording, bundle identifier, signing identity,
+build settings or store listing does not by itself change the app's
+functionality. Combining such changes has the same effect. A mandatory
+subscription or unlock fee to run that app counts as charging for it.
+
+This restriction does not apply to a version with changes that materially
+alter what the app does for users, or to a different product that incorporates
+parts of the Software. For example, adding a working audio effect or a new
+recording feature changes functionality. Adding a payment gate alone does not.
+
+3. Permitted uses
+
+You may fork the repository, build and install the app, and distribute the
+original or modified app free of charge, including through an app store.
+You may use the app in paid performances, recording sessions, teaching,
+broadcasts and monetized videos. This license places no conditions on the
+music, recordings or other output you create. You may charge for independent
+services or accept voluntary donations when payment is not required to obtain
+or run the app. Section 2 is the only restriction on charging money.
+
+4. Notices and separate rights
+
+Include this copyright notice and license with copies or substantial portions
+of the Software that you distribute. For executable builds, you may include
+them in the app's legal notices or accompanying documentation. You may license
+your own additions separately. You may not grant broader rights to the
+Software than you received.
+
+This license grants no rights to third-party code, models, captures, impulse
+responses or other assets beyond their own licenses. It grants no trademark
+rights. Nothing here limits rights you have independently under applicable law.
+
+5. Warranty and liability
+
+To the extent permitted by applicable law, the Software is provided “as is”
+without express or implied warranties, including warranties of merchantability,
+fitness for a particular purpose and noninfringement. The copyright holder
+and contributors are not liable for claims, damages or other liability arising
+from the Software or its use, whether in contract, tort or otherwise.
