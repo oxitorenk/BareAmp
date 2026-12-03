@@ -25,10 +25,13 @@ run xcodebuild -project BareAmp.xcodeproj -scheme BareAmp -configuration Debug \
     -destination "platform=iOS,id=$1" -derivedDataPath "$derived_data" \
     "${settings[@]}" -allowProvisioningUpdates build
 
-app="$derived_data/Build/Products/Debug-iphoneos/BareAmp.app"
+built_app="$derived_data/Build/Products/Debug-iphoneos/BareAmp.app"
+# Synced workspaces can restore Finder metadata after it is removed in place.
+# Stage a clean copy outside the workspace and verify the exact bundle installed.
+install_dir=$(mktemp -d "${TMPDIR:-/tmp}/bareamp-device.XXXXXX")
+trap 'rm -rf -- "$install_dir"' EXIT
+app="$install_dir/BareAmp.app"
+run ditto --noextattr --norsrc "$built_app" "$app"
 cmp LocalAssets/Twin/twin-clean.nam "$app/PrivateAssets/twin-reverb-65/twin-clean.nam"
-if xattr -p com.apple.FinderInfo "$app" >/dev/null 2>&1; then
-    xattr -d com.apple.FinderInfo "$app"
-fi
 run codesign --verify --strict "$app"
 run xcrun devicectl device install app --device "$1" "$app"
