@@ -81,12 +81,12 @@
       "name": "AudioTK TS9",
       "upstream": "https://github.com/AudioTK/AudioTK",
       "commit": "dba42eea68534501efe74692b74edf4792cca231",
-      "plannedPaths": ["ATK/Distortion/TS9OverdriveFilter.cpp", "ATK/Distortion/TS9OverdriveFilter.h", "ATK/Utility/ScalarNewtonRaphson.h", "ATK/Utility/fmath.h"],
+      "usedPaths": ["ATK/Distortion/TS9OverdriveFilter.cpp", "ATK/Distortion/TS9OverdriveFilter.h", "ATK/Utility/ScalarNewtonRaphson.h"],
       "referencePaths": ["ATK/Core/BaseFilter.cpp", "ATK/Core/BaseFilter.h", "ATK/Core/TypedBaseFilter.h", "ATK/Core/TypedBaseFilter.hxx", "tests/Distortion/TS9OverdriveFilter.cpp"],
       "license": "BSD-3-Clause",
       "notices": ["AudioTK-BSD-3-Clause.txt", "fmath-BSD-3-Clause.txt"],
-      "localModifications": [],
-      "notes": "fmath.h credits herumi under modified BSD. The original pipeline uses GSL and Boost headers. Threading, profiling, Python, and AudioTK's Eigen submodule are outside the TS9 circuit scope. Confirm the minimal header closure against the implementation on card 11."
+      "localModifications": ["Native/NAM/TS9Processor.hpp adapts the trapezoidal circuit and bounded Newton solver to planar, in-place buffers. The diode uses std::exp, matching upstream ARM behavior. The pedal adds fixed low-pass voicing, output Level smoothing, and a bypass crossfade."],
+      "notes": "The AudioTK pipeline, Boost, GSL, fmath code and AudioTK Eigen are outside the native pedal dependency closure. Existing transitive notices are retained."
     },
     {
       "name": "AudioTK GSL",
