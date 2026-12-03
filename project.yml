@@ -1,0 +1,61 @@
+name: BareAmp
+options:
+  deploymentTarget:
+    iOS: "17.0"
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "2"
+    SWIFT_VERSION: "5.0"
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  BareAmp:
+    type: application
+    platform: iOS
+    sources:
+      - path: BareAmp
+        excludes:
+          - Assets
+      - path: BareAmp/Assets
+        type: folder
+        buildPhase: resources
+        optional: true
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bareamp.practice
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Config/Info.plist
+  BareAmpTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/Unit]
+    dependencies:
+      - target: BareAmp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bareamp.practice.tests
+  BareAmpUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/UI]
+    dependencies:
+      - target: BareAmp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bareamp.practice.uitests
+        TEST_TARGET_NAME: BareAmp
+schemes:
+  BareAmp:
+    build:
+      targets:
+        BareAmp: all
+    test:
+      config: Debug
+      targets: [BareAmpTests, BareAmpUITests]
