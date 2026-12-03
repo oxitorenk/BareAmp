@@ -21,6 +21,9 @@ targets:
       - path: BareAmp/Assets
         type: folder
         buildPhase: resources
+      - path: ThirdPartyNotices
+        type: folder
+        buildPhase: resources
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
