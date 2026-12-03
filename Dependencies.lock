@@ -124,12 +124,12 @@
       "name": "TONE3000 gate",
       "upstream": "https://github.com/tone-3000/tone3000-plugin",
       "commit": "83dea9e8584f3d038486a49407d14010a171cdf8",
-      "plannedPaths": ["plugin/include/NoiseGate.h"],
+      "usedPaths": ["plugin/include/NoiseGate.h"],
       "referencePaths": ["test/src/gate_tests.cpp"],
       "license": "MIT",
       "notices": ["TONE3000-Gate-MIT.txt"],
-      "localModifications": [],
-      "notes": "Replace JUCE buffer access and helpers with native buffers and standard C++ while retaining the gate algorithm. Exclude JUCE, plugin hosts, vendor UI, and unrelated submodules."
+      "localModifications": ["Native/NAM/NoiseGate.hpp replaces JUCE utilities and buffer access with standard C++ and planar buffers, and clears subnormal detector state between slices."],
+      "notes": "The native gate runs after the input meter and before the amp. JUCE is used only by the standalone parity test."
     },
     {
       "name": "TONE3000 iOS bridge reference",
