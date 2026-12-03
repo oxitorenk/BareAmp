@@ -22,3 +22,4 @@ typedef NS_ENUM(NSInteger, BANAMQuality) {
 NS_ASSUME_NONNULL_END
 
 #import "BAGainAudioUnit.h"
+#import "BATS9AudioUnit.h"
