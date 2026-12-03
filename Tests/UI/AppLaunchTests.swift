@@ -3,6 +3,7 @@ import XCTest
 final class AppLaunchTests: XCTestCase {
     func testLaunchShowsAppTitle() {
         let app = XCUIApplication()
+        app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "AppLaunchTests.\(UUID())"
         app.launch()
 
         XCTAssertTrue(app.staticTexts["app-title"].waitForExistence(timeout: 5))
@@ -12,6 +13,7 @@ final class AppLaunchTests: XCTestCase {
 
     func testMicrophoneDenialOffersSettings() {
         let app = XCUIApplication()
+        app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "AppLaunchTests.\(UUID())"
         app.launch()
         app.resetAuthorizationStatus(for: .microphone)
         app.launch()

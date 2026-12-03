@@ -23,7 +23,15 @@ private struct RigRootView: View {
 
     @MainActor
     init(catalog: AmpCatalog) {
-        _rig = StateObject(wrappedValue: RigSession(catalog: catalog, host: AudioHost()))
+        #if DEBUG
+        let defaults = ProcessInfo.processInfo.environment["BAREAMP_UI_TEST_SETTINGS_SUITE"]
+            .flatMap { UserDefaults(suiteName: $0) } ?? .standard
+        #else
+        let defaults = UserDefaults.standard
+        #endif
+        _rig = StateObject(wrappedValue: RigSession(
+            catalog: catalog, host: AudioHost(), store: SettingsStore(defaults: defaults)
+        ))
     }
 
     var body: some View {
