@@ -51,7 +51,7 @@ struct AudioInputStatusView: View {
                 }
                 if rig.isListeningRequested {
                     switch rig.state {
-                    case .waitingForUSB, .failed:
+                    case .waitingForUSB, .failed, .interrupted:
                         Button("Retry", action: rig.resumeListening)
                     default:
                         EmptyView()

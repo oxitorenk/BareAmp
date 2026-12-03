@@ -226,8 +226,6 @@ final class AudioHost: AudioHosting {
             interrupted = false
             if isListeningRequested, options.contains(.shouldResume) {
                 refreshRoute()
-            } else if isListeningRequested {
-                stop()
             }
         @unknown default:
             break

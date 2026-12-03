@@ -116,6 +116,23 @@ final class RigSessionTests: XCTestCase {
         XCTAssertNotNil(rig.ampSwitchError)
     }
 
+    func testEachAmpKeepsItsOwnParameterValues() async throws {
+        let catalog = try AmpCatalog(amps: [.twin, amp("second")])
+        let (rig, host, store) = try makeRig(catalog: catalog)
+        rig.resumeListening()
+
+        rig.setAmpParameter(volume, to: .number(7))
+        await rig.selectAmp("second")
+        XCTAssertEqual(rig.ampParameter(at: volume), .number(5))
+        rig.setAmpParameter(volume, to: .number(2))
+
+        await rig.selectAmp("twin")
+        XCTAssertEqual(rig.ampParameter(at: volume), .number(7))
+        XCTAssertEqual(host.activeAmpID, "twin")
+        XCTAssertEqual(store.load().ampValues["second"]?["volume"]?["volume"], .number(2))
+        XCTAssertEqual(store.load().ampValues["twin"]?["volume"]?["volume"], .number(7))
+    }
+
     func testNewerAmpSelectionCancelsAnOlderPreparation() async throws {
         let catalog = try AmpCatalog(amps: [.twin, amp("second"), amp("third")])
         let (rig, host, store) = try makeRig(catalog: catalog)
@@ -155,7 +172,7 @@ final class RigSessionTests: XCTestCase {
         rig.setGlobal(.inputGainDB(3))
         rig.setAmpParameter(volume, to: .number(.infinity))
         rig.setGlobal(.outputGainDB(.nan))
-        XCTAssertNil(store.load().ampValues["twin"]?["volume"]?["volume"])
+        XCTAssertEqual(store.load().ampValues["twin"]?["volume"]?["volume"], .number(5))
         XCTAssertEqual(store.load().globals.inputGainDB, 0)
 
         rig.finishParameterEdit()
