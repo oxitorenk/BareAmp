@@ -222,11 +222,46 @@ final class PlayableRigTests: XCTestCase {
         ], panel: .standard([]))
     }
 
+    #if DEBUG
+    func testBritishCrunchPackagedAssetsAndAudibleControls() async throws {
+        let amp = BritishCrunch.definition
+        let model = try XCTUnwrap(AmpModelResource.url(for: amp, path: "synthetic-head.nam"))
+        let cabinet = try XCTUnwrap(AmpModelResource.url(for: amp, path: "cabinet/synthetic.wav"))
+        XCTAssertTrue(cabinet.path.contains("/PreviewAmpAssets/british-crunch/"))
+        let rate = 48_000.0
+        let input = (0..<4_096).map { frame in
+            let time = Double(frame) / rate
+            return Float(0.07 * sin(2 * .pi * 220 * time)
+                         + 0.03 * sin(2 * .pi * 800 * time)
+                         + 0.025 * sin(2 * .pi * 6_000 * time))
+        }
+        func output(_ values: [ParameterAddress: ParameterValue]) async throws -> [Float] {
+            try await render(
+                definition: amp, values: values, at: rate, channel: 1, model: model,
+                instrument: input, cabinetBundle: .main
+            ).left
+        }
+        let reference = try await output([:])
+        let changes: [(ParameterAddress, Double)] = [
+            (ParameterAddress(blockID: "drive", parameterID: .drive), 9),
+            (ParameterAddress(blockID: "eq", parameterID: .mid), 6),
+            (ParameterAddress(blockID: "eq", parameterID: .treble), 6),
+            (ParameterAddress(blockID: "volume", parameterID: .volume), 2.5)
+        ]
+        for (address, value) in changes {
+            XCTAssertEqual(amp.parameter(at: address)?.control, .knob)
+            let changed = try await output([address: .number(value)])
+            let difference = try XCTUnwrap(zip(changed, reference).map { abs($0 - $1) }.max())
+            XCTAssertGreaterThan(difference, 0.001, "\(address)")
+        }
+    }
+    #endif
+
     private func render(
         definition: AmpDefinition, values: [ParameterAddress: ParameterValue],
         at rate: Double, channel: Int, model: URL,
         frames: AVAudioFrameCount = 4_096, impulse: Bool = false, instrument: [Float]? = nil,
-        globals: GlobalSettings = GlobalSettings(),
+        globals: GlobalSettings = GlobalSettings(), cabinetBundle: Bundle? = nil,
         afterFirstSlice: ((AmpRuntime, USBInputGraph) -> Void)? = nil
     ) async throws -> (left: [Float], selectedInput: [Float]) {
         let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
@@ -234,7 +269,7 @@ final class PlayableRigTests: XCTestCase {
         let runtime = try await AmpRuntime.prepare(
             definition: definition, values: values, inputFormat: mono, outputFormat: mono,
             resolveModel: { _, _ in model },
-            resolveCabinet: { AmpModelResource.url(for: $0, path: $1, in: Bundle(for: Self.self)) }
+            resolveCabinet: { AmpModelResource.url(for: $0, path: $1, in: cabinetBundle ?? Bundle(for: Self.self)) }
         )
         let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: frames))
         let source = try XCTUnwrap(input.floatChannelData)

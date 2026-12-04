@@ -11,9 +11,7 @@ enum TopStripFixture: String {
     }
 
     func catalog() throws -> AmpCatalog {
-        let twin = AmpDefinition.twin
-        let second = AmpDefinition(id: "fixture-crunch", name: "British Crunch", blocks: twin.blocks, panel: twin.panel)
-        return try AmpCatalog(amps: [twin, second])
+        try AmpCatalog(amps: [.twin, BritishCrunch.definition])
     }
 
     func makeHost() -> any AudioHosting {
