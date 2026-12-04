@@ -1,9 +1,29 @@
-# Contributing an amp
+# Contributing to BareAmp
 
-Add one folder under `BareAmp/Amps` and one catalog registration. The folder
-name is the amp ID. Use lowercase ASCII letters, digits, hyphens, or underscores
-for amp and block IDs. Keep shipped IDs stable because settings are stored by
-amp ID, block ID, and parameter ID.
+## Report a bug or propose a change
+
+Search [existing issues](https://github.com/oxitorenk/BareAmp/issues) before opening one. For a bug, include the steps to reproduce it, what you expected, what happened, and the build or commit you tested. For audio bugs, include the iPad model, iPadOS version, audio interface, input channel, sample rate, and buffer size when available. For a feature, describe what you want to do in the app and where the current workflow gets in the way. Discuss changes to the audio graph or production amp catalog before starting a large patch.
+
+## Build and test locally
+
+Use a fresh checkout with Xcode 27.2, XcodeGen, Python 3, and an installed iPad simulator runtime. Run these commands from the repository root.
+
+```sh
+scripts/test-sim.sh
+scripts/build-release.sh
+```
+
+The first script generates the Xcode project, prepares the pinned native sources, and runs the simulator tests. The second builds the public Release configuration. The private Twin playback tests require the approved local capture. For changes that depend on USB routing, latency, or listening, record what you verified on an iPad separately from the simulator results.
+
+## Open a pull request
+
+Start from current `main` and use a branch name in lowercase `snake_case`. Keep the change focused and use short English commit messages such as `fix: restore the selected input`.
+
+Open the pull request against `main` with a short English title and an empty description. The repository owner handles the merge.
+
+## Add an amp
+
+Create one folder under `BareAmp/Amps` and add one catalog entry. Match the folder name to the amp ID. Amp and block IDs use lowercase ASCII letters, digits, hyphens, or underscores. Keep shipped IDs stable so saved settings still resolve by amp, block, and parameter.
 
 ```text
 BareAmp/Amps/example/
@@ -16,21 +36,13 @@ BareAmp/Amps/example/
   LICENSE
 ```
 
-Use `PreviewAssets` for Debug-only rigs. For a production contribution with
-approved redistribution rights, use `Assets` instead and register it in
-`AmpCatalog.production()`. XcodeGen discovers the Swift file. The build
-stages `.nam` and `.wav` files with their relative paths and notices. No
-manual Xcode resource setup is required. Use a mono WAV for cabinet IRs.
+Put Debug-only assets in `PreviewAssets`. XcodeGen discovers the Swift file, and the build copies the NAM and WAV files into the bundle with their relative paths and notices. Use a mono WAV for a cabinet IR.
 
-In `SOURCE.md`, identify each file, its author, how it was generated or
-where it came from, and the revision or capture identifier if applicable.
-Explain which permission covers redistribution. Place that license or
-permission notice in `LICENSE`. Keep unapproved private models outside the
-per-amp asset folders.
+In `SOURCE.md`, list each asset, its creator, and how it was generated or obtained. Include the source revision or capture identifier when available. Put the applicable license or redistribution permission in `LICENSE`. Keep private captures outside the staged amp asset folders and out of Git.
 
-A minimal head-only model with a cabinet and one Volume knob can use this
-definition. For a model with a cabinet already baked in, omit the cabinet
-block and WAV.
+### Head-only NAM with a separate cabinet IR
+
+Put `head.nam` and `cabinet/demo.wav` in `BareAmp/Amps/example/PreviewAssets/`. The cabinet block applies the IR after NAM.
 
 ```swift
 #if DEBUG
@@ -52,27 +64,35 @@ enum Example {
 #endif
 ```
 
-For a preview contribution, add `Example.definition` to the amp array in
-`BareAmp/UI/TopStripFixture.swift`. Launch the Debug app with
-`BAREAMP_TOP_STRIP_FIXTURE=controls` as a run environment variable, then
-select the amp from the shared strip. The production catalog contains Twin.
-The fixture uses an isolated settings suite and a simulated USB route.
-`PlayableRigTests` renders the packaged assets through the real audio graph.
+### NAM with the cabinet included
 
-For a custom panel, use `.custom` and request each typed binding with
-`AmpPanelBindings.parameter(address)`. A binding writes through the session to
-the active rig. Call `finishEdit()` at the end of a gesture to save. Keep the
-panel independent of the host. The `british-crunch` folder demonstrates this
-with Gain, Tone, Presence, and Volume. Its SOURCE file documents the audible
-parameter behind every label.
+Put `amp-and-cab.nam` in `BareAmp/Amps/combo-example/PreviewAssets/` and save the definition as `ComboExample.swift` in the amp folder. The NAM block supplies the amp and cabinet response together.
 
-## Verify from a clean checkout
+```swift
+#if DEBUG
+enum ComboExample {
+    static let definition = AmpDefinition(
+        id: "combo-example", name: "Combo Example",
+        blocks: [
+            BlockDefinition(id: "amp", kind: .nam, assetPath: "amp-and-cab.nam"),
+            BlockDefinition(id: "volume", kind: .ampVolume, initialValues: [.volume: .number(5)])
+        ],
+        panel: .standard([
+            AmpControlGroup(label: "Amp", controls: [
+                AmpControl(address: ParameterAddress(blockID: "volume", parameterID: .volume), label: "Volume")
+            ])
+        ])
+    )
+}
+#endif
+```
 
-1. Clone the repository into a fresh directory. Use Xcode 27.2, XcodeGen,
-   Python 3, and an installed iPad simulator runtime.
-2. Run `scripts/test-sim.sh`. The script generates the project, verifies and
-   prepares the pinned native sources, builds the app, and runs the simulator
-   suite. The private Twin checks require the separate approved local capture.
-3. Run `scripts/build-release.sh`. Preview definitions and assets are excluded
-   from the Release app. The production catalog remains Twin unless an approved
-   production amp was explicitly registered.
+### Run the preview
+
+Add the definition you want to try, such as `Example.definition` or `ComboExample.definition`, to the amp array in `BareAmp/UI/TopStripFixture.swift`. Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme's run environment and select the amp from the shared menu. The fixture uses a simulated USB route and its own settings suite. `PlayableRigTests` renders the packaged assets through the audio graph.
+
+For a custom face, use `.custom` and get each control's binding through `AmpPanelBindings.parameter(address)`. Call `finishEdit()` at the end of a gesture to save the setting. The [British Crunch example](BareAmp/Amps/british-crunch) shows how its panel binds Gain, Tone, Presence, and Volume. Its [source notes](BareAmp/Amps/british-crunch/SOURCE.md) map those labels to the audio parameters.
+
+### Register a production amp
+
+Once the owner approves the assets for redistribution, place them in the amp folder's `Assets` directory. Compile the definition in Release by removing the `#if DEBUG` guard, then add the definition to `AmpCatalog.production()`. Run `scripts/build-release.sh` to verify the build.
