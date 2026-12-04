@@ -91,7 +91,8 @@ final class RigSession: ObservableObject {
     }
 
     func selectInputChannel(_ channel: Int) {
-        guard case let .active(route) = state, (1...route.inputChannels).contains(channel) else { return }
+        guard case let .active(route) = state, channel > 0,
+              channel <= route.inputChannels, channel != route.selectedChannel else { return }
         let selection = USBInputSelection(portID: route.inputID, channel: channel)
         guard selection != settings.usbInput else { return }
 

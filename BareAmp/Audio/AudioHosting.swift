@@ -17,6 +17,7 @@ enum AudioHostState: Equatable {
     case waitingForUSBOutput(inputName: String)
     case permissionDenied
     case interrupted
+    case resumeRequired
     case active(AudioInputRoute)
     case failed(String)
 }
