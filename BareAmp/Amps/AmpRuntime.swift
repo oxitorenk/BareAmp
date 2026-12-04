@@ -2,12 +2,14 @@ import AVFoundation
 
 enum AmpRuntimeError: LocalizedError {
     case missingModel(String)
+    case invalidCabinet(String)
     case unsupportedRig
 
     var errorDescription: String? {
         switch self {
         case let .missingModel(name): return "\(name) model unavailable."
-        case .unsupportedRig: return "The clean rig requires one NAM model with its cabinet included."
+        case let .invalidCabinet(path): return "Cabinet impulse unavailable: \(path)."
+        case .unsupportedRig: return "The rig needs one NAM block and an ordered set of effects."
         }
     }
 }
@@ -17,6 +19,7 @@ struct AmpRuntime {
     let ampID: String
     private let path: NAMRenderPath
     private let drive: TS9RenderNode?
+    private let cabinet: CabinetRenderNode?
     private let eq: ThreeBandEQ?
     private let spring: SpringRenderNode?
     private let volume: AmpVolumeNode?
@@ -24,7 +27,8 @@ struct AmpRuntime {
     var inputNode: AVAudioNode { drive?.audioUnit ?? path.inputNode }
     var outputNode: AVAudioNode { volume?.audioUnit ?? postSpringNode }
     private var postSpringNode: AVAudioNode { spring?.audioUnit ?? postEQNode }
-    private var postEQNode: AVAudioNode { eq?.audioUnit ?? path.outputNode }
+    private var postEQNode: AVAudioNode { eq?.audioUnit ?? postCabinetNode }
+    private var postCabinetNode: AVAudioNode { cabinet?.audioUnit ?? path.outputNode }
     var outputFormat: AVAudioFormat { spring?.outputFormat ?? path.outputFormat }
 
     static func prepare(
@@ -33,17 +37,34 @@ struct AmpRuntime {
         inputFormat: AVAudioFormat,
         outputFormat: AVAudioFormat,
         quality: BANAMQuality = .full,
-        resolveModel: (AmpDefinition, String) -> URL? = { AmpModelResource.url(for: $0, path: $1) }
+        resolveModel: (AmpDefinition, String) -> URL? = { AmpModelResource.url(for: $0, path: $1) },
+        resolveCabinet: (AmpDefinition, String) -> URL? = { AmpModelResource.url(for: $0, path: $1) }
     ) async throws -> AmpRuntime {
         let blocks = definition.blocks
         let kinds = blocks.map(\.kind)
-        let supportedOrder: [BlockKind] = [.ts9, .nam, .threeBandEQ, .spring, .ampVolume]
+        let supportedOrder: [BlockKind] = [.ts9, .nam, .cabinetIR, .threeBandEQ, .spring, .ampVolume]
         guard kinds == supportedOrder.filter(kinds.contains),
               let file = blocks.first(where: { $0.kind == .nam })?.assetPath else {
             throw AmpRuntimeError.unsupportedRig
         }
         guard let model = resolveModel(definition, file) else {
             throw AmpRuntimeError.missingModel(definition.name)
+        }
+
+        let cabinet: CabinetRenderNode?
+        if let block = blocks.first(where: { $0.kind == .cabinetIR }) {
+            guard let path = block.assetPath, let url = resolveCabinet(definition, path) else {
+                throw AmpRuntimeError.invalidCabinet(block.assetPath ?? block.id)
+            }
+            do {
+                cabinet = try await CabinetRenderNode(url: url, sampleRate: outputFormat.sampleRate)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw AmpRuntimeError.invalidCabinet(path)
+            }
+        } else {
+            cabinet = nil
         }
 
         let nam = try await NAMRenderNode(modelURL: model, quality: quality)
@@ -68,7 +89,7 @@ struct AmpRuntime {
             volume = nil
         }
         try Task.checkCancellation()
-        let runtime = AmpRuntime(ampID: definition.id, path: path, drive: drive, eq: eq, spring: spring, volume: volume)
+        let runtime = AmpRuntime(ampID: definition.id, path: path, drive: drive, cabinet: cabinet, eq: eq, spring: spring, volume: volume)
         runtime.apply(values)
         return runtime
     }
@@ -79,9 +100,13 @@ struct AmpRuntime {
             engine.attach(drive.audioUnit)
             engine.connect(drive.audioUnit, to: path.inputNode, format: path.inputFormat)
         }
+        if let cabinet {
+            engine.attach(cabinet.audioUnit)
+            engine.connect(path.outputNode, to: cabinet.audioUnit, format: path.outputFormat)
+        }
         if let eq {
             engine.attach(eq.audioUnit)
-            engine.connect(path.outputNode, to: eq.audioUnit, format: path.outputFormat)
+            engine.connect(postCabinetNode, to: eq.audioUnit, format: path.outputFormat)
         }
         if let spring {
             engine.attach(spring.audioUnit)
@@ -97,6 +122,7 @@ struct AmpRuntime {
         if let volume { engine.detach(volume.audioUnit) }
         if let spring { engine.detach(spring.audioUnit) }
         if let eq { engine.detach(eq.audioUnit) }
+        if let cabinet { engine.detach(cabinet.audioUnit) }
         if let drive { engine.detach(drive.audioUnit) }
         path.detach(from: engine)
     }

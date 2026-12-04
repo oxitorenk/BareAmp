@@ -78,6 +78,7 @@ targets:
         HEADER_SEARCH_PATHS:
           - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/NAM
           - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/Dependencies/nlohmann
+          - $(SRCROOT)/.build/NativeSources/AudioDSPTools-0827c6c2fc0deced568536142ea86f189e0b98a1/dsp
           - $(SRCROOT)/.build/NativeSources/Eigen-bc3b39870ecb690a623a3f49149a358b95c5781d
   BareAmpTests:
     type: bundle.unit-test
@@ -85,6 +86,9 @@ targets:
     sources:
       - Tests/Unit
       - path: Tests/Fixtures/test-only-linear-identity.nam
+        buildPhase: resources
+      - path: Tests/Fixtures/Cabinet/Assets
+        type: folder
         buildPhase: resources
     dependencies:
       - target: BareAmp

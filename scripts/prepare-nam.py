@@ -69,6 +69,12 @@ def main():
         {PurePosixPath(path) for path in ("NAM", "Dependencies/nlohmann/json.hpp", "LICENSE")},
     )
     prepare(
+        sources["AudioDSPTools cabinet"],
+        "AudioDSPTools",
+        "dsp/Resample.h",
+        {PurePosixPath(path) for path in ("dsp/Resample.h", "LICENSE")},
+    )
+    prepare(
         sources["Eigen for NAM"],
         "Eigen",
         "unsupported/Eigen/src/FFT/kissfft_impl.h",
