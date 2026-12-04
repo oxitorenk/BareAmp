@@ -23,6 +23,10 @@ targets:
       - path: BareAmp
         excludes:
           - Assets
+          - Amps/**/Assets
+          - Amps/**/PreviewAssets
+          - Amps/**/SOURCE.md
+          - Amps/**/LICENSE
       - path: BareAmp/Assets
         type: folder
         buildPhase: resources
@@ -30,6 +34,10 @@ targets:
         type: folder
         buildPhase: resources
     postBuildScripts:
+      - name: Stage amp folder assets
+        script: 'python3 "$SRCROOT/scripts/stage-amp-assets.py"'
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
       - name: Stage private Twin model
         script: '"$SRCROOT/scripts/stage-private-twin.sh"'
         basedOnDependencyAnalysis: false

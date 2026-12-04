@@ -8,9 +8,9 @@ enum AmpModelResource {
               !amp.id.isEmpty, amp.id != ".", amp.id != "..", !amp.id.contains("/") else { return nil }
 
         #if DEBUG
-        let folders = ["PrivateAssets", "Assets"]
+        let folders = ["PrivateAssets", "PreviewAmpAssets", "AmpAssets", "Assets"]
         #else
-        let folders = ["Assets"]
+        let folders = ["AmpAssets", "Assets"]
         #endif
         for folder in folders {
             let ampFolder = root.appendingPathComponent(folder, isDirectory: true)
