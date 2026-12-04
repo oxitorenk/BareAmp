@@ -7,24 +7,35 @@ struct RotaryKnob: View {
     let formatted: (Double) -> String
     let finishEdit: () -> Void
     var stripScale: CGFloat? = nil
+    var faceplateScale: CGFloat? = nil
 
     @Environment(\.isEnabled) private var isEnabled
     @GestureState private var dragging = false
     @State private var dragStart: Double?
 
     var body: some View {
-        let ratio = stripScale ?? 1
-        let diameter = (stripScale == nil ? 76 : 80) * ratio
-        VStack(spacing: stripScale == nil ? 3 : 8 * ratio) {
+        let ratio = stripScale ?? faceplateScale ?? 1
+        let diameter = (faceplateScale != nil ? 136 : stripScale == nil ? 76 : 80) * ratio
+        VStack(spacing: stripScale != nil || faceplateScale != nil ? 8 * ratio : 3) {
             dial.frame(width: diameter, height: diameter)
-            if stripScale == nil {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
+            if let faceplateScale {
+                VStack(spacing: 0) {
+                    Text(title)
+                        .font(.system(size: 23 * faceplateScale, weight: .semibold))
+                        .foregroundStyle(Color(rgb: 0xf3eedb))
+                    faceplateValue(scale: faceplateScale)
+                }
+                .frame(height: 52 * faceplateScale)
+            } else {
+                if stripScale == nil {
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .textCase(.uppercase)
+                }
+                Text(formatted(value))
+                    .font(stripScale == nil ? .caption.monospacedDigit() : .system(size: 16 * ratio).monospacedDigit())
+                    .foregroundStyle(stripScale == nil ? Color.primary : Color(rgb: 0xc4c2af))
             }
-            Text(formatted(value))
-                .font(stripScale == nil ? .caption.monospacedDigit() : .system(size: 16 * ratio).monospacedDigit())
-                .foregroundStyle(stripScale == nil ? Color.primary : Color(rgb: 0xc4c2af))
         }
         .frame(minWidth: max(44, diameter), minHeight: 44)
         .opacity(isEnabled ? 1 : 0.5)
@@ -51,6 +62,12 @@ struct RotaryKnob: View {
             if isEnabled { adjust(direction) }
         }
         .accessibilityAction(named: Text("Reset to default"), reset)
+    }
+
+    private func faceplateValue(scale: CGFloat) -> some View {
+        Text(formatted(value))
+            .font(.system(size: 16 * scale).monospacedDigit())
+            .foregroundStyle(Color(rgb: 0xc4c2af))
     }
 
     func adjust(_ direction: AccessibilityAdjustmentDirection) {

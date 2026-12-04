@@ -3,10 +3,11 @@ import SwiftUI
 struct TopStrip: View {
     @ObservedObject var rig: RigSession
     let width: CGFloat
+    var stacked = false
 
-    private var compact: Bool { width < 600 }
+    private var compact: Bool { stacked || width < 600 }
     private var scale: CGFloat { min(1.15, max(0.75, width / 1194)) }
-    private var height: CGFloat { compact ? 217 : max(170, 188 * scale) }
+    var height: CGFloat { compact ? 217 : max(170, 188 * scale) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
