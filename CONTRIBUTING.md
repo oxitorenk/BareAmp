@@ -56,7 +56,8 @@ For a preview contribution, add `Example.definition` to the amp array in
 `BareAmp/UI/TopStripFixture.swift`. Launch the Debug app with
 `BAREAMP_TOP_STRIP_FIXTURE=controls` as a run environment variable, then
 select the amp from the shared strip. The production catalog contains Twin.
-The fixture uses an isolated settings suite.
+The fixture uses an isolated settings suite and a simulated USB route.
+`PlayableRigTests` renders the packaged assets through the real audio graph.
 
 For a custom panel, use `.custom` and request each typed binding with
 `AmpPanelBindings.parameter(address)`. A binding writes through the session to
