@@ -210,6 +210,58 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(store.load().usbInput, selected)
     }
 
+    func testFallbackChannelDoesNotReplaceTheRememberedInterface() throws {
+        let (rig, host, store) = try makeRig()
+        rig.resumeListening()
+        host.emit(.active(route("interface-a", channel: 1)))
+        rig.selectInputChannel(2)
+        host.emit(.active(route("interface-b", channel: 1)))
+        rig.selectInputChannel(1)
+
+        XCTAssertEqual(host.selectedInputs, [USBInputSelection(portID: "interface-a", channel: 2)])
+        XCTAssertEqual(store.load().usbInput, rig.rememberedInput)
+        XCTAssertEqual(rig.rememberedInput.channel(on: "interface-a", instrumentChannels: 2), 2)
+        XCTAssertEqual(rig.rememberedInput.channel(on: "interface-a", instrumentChannels: 1), 1)
+        XCTAssertEqual(rig.rememberedInput.channel(on: "interface-b", instrumentChannels: 2), 1)
+    }
+
+    func testPermissionAndRouteRecoveryKeepTheRequestedSession() throws {
+        let (rig, host, _) = try makeRig()
+        rig.resumeListening()
+        host.emit(.permissionDenied)
+        rig.appDidBecomeActive()
+        XCTAssertEqual(host.permissionRecoveries, 1)
+        XCTAssertEqual(rig.state, .permissionDenied)
+
+        host.emit(.active(route("interface-a", channel: 1)))
+        rig.appDidEnterBackground()
+        host.emit(.waitingForUSB)
+        XCTAssertTrue(rig.isListeningRequested)
+        XCTAssertEqual(rig.state, .waitingForUSB)
+
+        host.emit(.active(AudioInputRoute(inputID: "interface-a", inputName: "interface-a",
+                                         inputChannels: 2, selectedChannel: 1, sampleRate: 48_000,
+                                         bufferDuration: 128 / 48_000)))
+        if case let .active(route) = rig.state {
+            XCTAssertEqual(route.sampleRate, 48_000)
+        } else {
+            XCTFail("Expected the reconfigured route")
+        }
+        XCTAssertEqual(host.starts.count, 1)
+        XCTAssertEqual(host.stops, 0)
+    }
+
+    func testAmpVolumeAndGlobalOutputRemainSeparateAfterRelaunch() throws {
+        let (rig, _, store) = try makeRig()
+        rig.setAmpParameter(volume, to: .number(6.5))
+        rig.setGlobal(.outputGainDB(-6))
+        rig.finishParameterEdit()
+
+        let restored = try RigSession(catalog: AmpCatalog.production(), host: TestAudioHost(), store: store)
+        XCTAssertEqual(restored.ampParameter(at: volume), .number(6.5))
+        XCTAssertEqual(restored.globals.outputGainDB, -6)
+    }
+
     func testManualStopStaysStoppedAcrossRouteEventsAndRelaunch() throws {
         let (rig, host, store) = try makeRig()
         rig.resumeListening()

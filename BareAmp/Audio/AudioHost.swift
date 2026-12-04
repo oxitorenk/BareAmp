@@ -19,7 +19,7 @@ final class AudioHost: AudioHosting {
     private var liveContext: USBContext?
     private var routeTask: Task<Void, Never>?
     private var sessionActive = false
-    private var interrupted = false
+    private var interruption: AudioInterruption = .clear
     private var observers: [NSObjectProtocol] = []
 
     private struct USBContext {
@@ -29,7 +29,9 @@ final class AudioHost: AudioHosting {
         let outputFormat: AVAudioFormat
     }
 
-    private struct RouteChangedWhilePreparing: Error {}
+    private struct RouteChangedWhilePreparing: LocalizedError {
+        var errorDescription: String? { "USB audio changed. Choose the amplifier again." }
+    }
 
     init() {
         let notifications = NotificationCenter.default
@@ -82,7 +84,12 @@ final class AudioHost: AudioHosting {
     func start(configuration: RigAudioConfiguration) {
         self.configuration = configuration
         isListeningRequested = true
-        refreshRoute()
+        interruption.userRequestedListening()
+        if interruption.allowsActivation {
+            refreshRoute()
+        } else {
+            state = .interrupted
+        }
     }
 
     func stop() {
@@ -107,7 +114,7 @@ final class AudioHost: AudioHosting {
             try await replaceGraph(for: configuration, in: context)
         }
         self.configuration?.amp = configuration
-        if liveContext == nil, isListeningRequested, !interrupted {
+        if liveContext == nil, isListeningRequested, interruption.allowsActivation {
             refreshRoute()
         }
     }
@@ -140,7 +147,7 @@ final class AudioHost: AudioHosting {
     }
 
     private func routeChanged(_ reason: AVAudioSession.RouteChangeReason) {
-        guard isListeningRequested, !interrupted else { return }
+        guard isListeningRequested, interruption.allowsActivation else { return }
         switch state {
         case .preparing, .permissionDenied:
             return
@@ -166,7 +173,7 @@ final class AudioHost: AudioHosting {
     }
 
     private func refreshRoute() {
-        guard isListeningRequested, !interrupted else { return }
+        guard isListeningRequested, interruption.allowsActivation else { return }
         routeTask?.cancel()
         removeGraph()
         routeTask = Task { [weak self] in
@@ -194,7 +201,7 @@ final class AudioHost: AudioHosting {
             }
 
             let availableUSB = session.availableInputs?.filter { $0.portType == .usbAudio } ?? []
-            let currentUSB = session.currentRoute.inputs.first { $0.portType == .usbAudio }
+            let currentUSB = usbInput
             let inputChoice = configuration?.input ?? .firstAvailable
             let preferredUSB = availableUSB.first { $0.uid == inputChoice.portID }
             guard let usb = preferredUSB ?? currentUSB ?? availableUSB.first else {
@@ -203,10 +210,10 @@ final class AudioHost: AudioHosting {
                 return
             }
 
-            if session.currentRoute.inputs.first?.uid != usb.uid {
+            if usbInput?.uid != usb.uid {
                 try session.setPreferredInput(usb)
             }
-            guard session.currentRoute.inputs.first?.uid == usb.uid else {
+            guard usbInput?.uid == usb.uid else {
                 state = .waitingForUSB
                 return
             }
@@ -226,8 +233,7 @@ final class AudioHost: AudioHosting {
 
             // BareAmp v1 uses the first two instrument inputs. Some interfaces expose loopback after them.
             let instrumentChannels = min(2, Int(inputFormat.channelCount))
-            let selectedChannel = (inputChoice.portID == nil || inputChoice.portID == usb.uid)
-                && (1...instrumentChannels).contains(inputChoice.channel) ? inputChoice.channel : 1
+            let selectedChannel = inputChoice.channel(on: usb.uid, instrumentChannels: instrumentChannels)
             let route = AudioInputRoute(
                 inputID: usb.uid,
                 inputName: usb.portName,
@@ -264,7 +270,7 @@ final class AudioHost: AudioHosting {
                 inputFormat: context.inputFormat, outputSampleRate: output.sampleRate, runtime: runtime
             )
         } install: { candidate, previous in
-            guard isListeningRequested, !interrupted, matches(context) else {
+            guard isListeningRequested, interruption.allowsActivation, matches(context) else {
                 throw RouteChangedWhilePreparing()
             }
 
@@ -281,13 +287,13 @@ final class AudioHost: AudioHosting {
         engine.stop()
         previous?.disconnect(from: engine)
         do {
-            try run(candidate, channel: context.route.selectedChannel)
+            try run(candidate, in: context)
         } catch {
             engine.stop()
             candidate.disconnect(from: engine)
             if let previous, matches(context) {
                 do {
-                    try run(previous, channel: context.route.selectedChannel)
+                    try run(previous, in: context)
                 } catch {
                     fail(error)
                 }
@@ -298,12 +304,24 @@ final class AudioHost: AudioHosting {
         }
     }
 
-    private func run(_ graph: USBInputGraph, channel: Int) throws {
+    private func run(_ graph: USBInputGraph, in context: USBContext) throws {
+        guard matches(context) else { throw RouteChangedWhilePreparing() }
         if let globals = configuration?.globals { graph.apply(globals) }
         graph.connect(in: engine, source: engine.inputNode)
         engine.prepare()
-        try graph.prepare(channel: channel)
+        try graph.prepare(channel: context.route.selectedChannel)
+        guard matches(context) else { throw RouteChangedWhilePreparing() }
         try engine.start()
+        guard matches(context) else {
+            engine.stop()
+            throw RouteChangedWhilePreparing()
+        }
+    }
+
+    private var usbInput: AVAudioSessionPortDescription? {
+        let inputs = session.currentRoute.inputs
+        guard inputs.count == 1, inputs[0].portType == .usbAudio else { return nil }
+        return inputs[0]
     }
 
     private var usbOutput: AVAudioSessionPortDescription? {
@@ -313,7 +331,7 @@ final class AudioHost: AudioHosting {
     }
 
     private func matches(_ context: USBContext) -> Bool {
-        session.currentRoute.inputs.first?.uid == context.route.inputID
+        usbInput?.uid == context.route.inputID
             && usbOutput?.uid == context.outputID
             && session.sampleRate == context.route.sampleRate
             && session.ioBufferDuration == context.route.bufferDuration
@@ -324,15 +342,19 @@ final class AudioHost: AudioHosting {
     private func handleInterruption(_ type: AVAudioSession.InterruptionType, options: AVAudioSession.InterruptionOptions) {
         switch type {
         case .began:
-            interrupted = true
+            interruption.began()
             routeTask?.cancel()
             removeGraph()
             sessionActive = false
             if isListeningRequested { state = .interrupted }
         case .ended:
-            interrupted = false
-            if isListeningRequested, options.contains(.shouldResume) {
+            guard interruption == .inProgress else { return }
+            interruption.ended(shouldResume: options.contains(.shouldResume))
+            guard isListeningRequested else { return }
+            if interruption.allowsActivation {
                 refreshRoute()
+            } else {
+                state = .resumeRequired
             }
         @unknown default:
             break

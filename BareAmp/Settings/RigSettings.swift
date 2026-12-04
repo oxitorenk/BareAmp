@@ -11,6 +11,11 @@ struct USBInputSelection: Equatable, Codable {
         self.channel = channel
     }
 
+    func channel(on port: String, instrumentChannels: Int) -> Int {
+        guard portID == nil || portID == port, channel > 0, channel <= instrumentChannels else { return 1 }
+        return channel
+    }
+
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let id = try? values.decode(String.self, forKey: .portID)
