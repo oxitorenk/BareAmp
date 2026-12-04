@@ -180,6 +180,48 @@ final class PlayableRigTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(difference), 0.01)
     }
 
+    func testCabinetUnitImpulsePreservesNAMAndResampledTailCrossesTheSlice() async throws {
+        let bundle = Bundle(for: Self.self)
+        let model = try XCTUnwrap(bundle.url(forResource: "test-only-linear-identity", withExtension: "nam"))
+        let unit = try await render(
+            definition: cabinetAmp("ir/unit.wav"), values: [:], at: 48_000, channel: 1, model: model
+        )
+        let unitError = try XCTUnwrap(zip(unit.left, unit.selectedInput).map { abs($0 - $1) }.max())
+        XCTAssertLessThan(unitError, 1e-6)
+
+        let delayed = try await render(
+            definition: cabinetAmp("ir/two-tap.wav"), values: [:], at: 48_000, channel: 1,
+            model: model, frames: 1_536, impulse: true
+        ).left
+        XCTAssertEqual(delayed[0], 0.75, accuracy: 1e-6)
+        XCTAssertEqual(delayed[700], 0.375, accuracy: 1e-6)
+        XCTAssertTrue(delayed[8..<690].allSatisfy { abs($0) < 1e-6 })
+    }
+
+    func testMissingCabinetFailsRuntimePreparation() async throws {
+        let model = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "test-only-linear-identity", withExtension: "nam"
+        ))
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        do {
+            _ = try await AmpRuntime.prepare(
+                definition: cabinetAmp("ir/missing.wav"), values: [:], inputFormat: format,
+                outputFormat: format, resolveModel: { _, _ in model },
+                resolveCabinet: { AmpModelResource.url(for: $0, path: $1, in: Bundle(for: Self.self)) }
+            )
+            XCTFail("Missing cabinet should fail while preparing the rig")
+        } catch AmpRuntimeError.invalidCabinet(let path) {
+            XCTAssertEqual(path, "ir/missing.wav")
+        }
+    }
+
+    private func cabinetAmp(_ path: String) -> AmpDefinition {
+        AmpDefinition(id: "cabinet-test", name: "Head-only fixture", blocks: [
+            BlockDefinition(id: "nam", kind: .nam, assetPath: "test.nam"),
+            BlockDefinition(id: "cabinet", kind: .cabinetIR, assetPath: path)
+        ], panel: .standard([]))
+    }
+
     private func render(
         definition: AmpDefinition, values: [ParameterAddress: ParameterValue],
         at rate: Double, channel: Int, model: URL,
@@ -191,7 +233,8 @@ final class PlayableRigTests: XCTestCase {
         let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
         let runtime = try await AmpRuntime.prepare(
             definition: definition, values: values, inputFormat: mono, outputFormat: mono,
-            resolveModel: { _, _ in model }
+            resolveModel: { _, _ in model },
+            resolveCabinet: { AmpModelResource.url(for: $0, path: $1, in: Bundle(for: Self.self)) }
         )
         let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: frames))
         let source = try XCTUnwrap(input.floatChannelData)

@@ -57,15 +57,20 @@
       "notes": "The pinned amalgamation identifies itself as version 3.12.0. Preserve this exact vendored header and its individual SPDX copyright statements."
     },
     {
-      "name": "AudioDSPTools WAV provenance",
+      "name": "AudioDSPTools cabinet",
       "upstream": "https://github.com/sdatkinson/AudioDSPTools",
       "commit": "0827c6c2fc0deced568536142ea86f189e0b98a1",
       "parentPath": "NeuralAmpModelerCore:Dependencies/AudioDSPTools",
+      "usedPaths": ["dsp/ImpulseResponse.cpp", "dsp/Resample.h"],
       "referencePaths": ["dsp/wav.cpp"],
+      "archive": {
+        "url": "https://codeload.github.com/sdatkinson/AudioDSPTools/tar.gz/0827c6c2fc0deced568536142ea86f189e0b98a1",
+        "sha256": "2557d2ee58481b1bafa63e528b9c6f2b2ae67adb2f55e2c1d13c90ea99b420d5"
+      },
       "license": "MIT",
       "notices": ["AudioDSPTools-MIT.txt"],
-      "localModifications": [],
-      "notes": "NAM/NAM/wav.cpp follows this implementation's format and scaling. The submodule itself is not a required linked library for the pinned NAM runtime."
+      "localModifications": ["CabinetImpulseResponse.hpp adapts the reversed-weight dot product and history to preallocated mono slices, with unity coefficient scaling. Cubic interpolation is bounded and prepared off callback; AVAudioFile decodes the WAV."],
+      "notes": "Nested NAM Core gitlink. The upstream MIT license is at LICENSE. Only the cubic interpolation header is compiled directly."
     },
     {
       "name": "AudioDSPTools resampling provenance",

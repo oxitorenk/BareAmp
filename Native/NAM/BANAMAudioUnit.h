@@ -24,3 +24,4 @@ NS_ASSUME_NONNULL_END
 #import "BAGainAudioUnit.h"
 #import "BATS9AudioUnit.h"
 #import "BASpringAudioUnit.h"
+#import "BACabinetAudioUnit.h"
