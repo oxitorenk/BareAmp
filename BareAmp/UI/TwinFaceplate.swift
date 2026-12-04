@@ -4,17 +4,16 @@ struct TwinFaceplate: View {
     @ObservedObject var rig: RigSession
     let width: CGFloat
     let height: CGFloat
-    let stacked: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             if let amp = rig.selectedAmp {
                 switch amp.panel {
                 case let .standard(groups):
-                    if let layout = landscapeLayout(for: groups), !stacked {
+                    if let layout = landscapeLayout(for: groups) {
                         landscape(groups, slots: layout)
                     } else {
-                        portrait(groups).frame(minHeight: height)
+                        standardGrid(groups).frame(minHeight: height)
                     }
                 case let .custom(makePanel):
                     makePanel(AmpPanelBindings { address in
@@ -82,7 +81,7 @@ struct TwinFaceplate: View {
         .frame(width: width, height: height)
     }
 
-    private func portrait(_ groups: [AmpControlGroup]) -> some View {
+    private func standardGrid(_ groups: [AmpControlGroup]) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             AudioInputStatusView(rig: rig)
             ForEach(groups.indices, id: \.self) { index in

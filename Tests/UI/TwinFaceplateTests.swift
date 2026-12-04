@@ -23,24 +23,17 @@ final class TwinFaceplateTests: XCTestCase {
         attachScreenshot("Twin landscape")
     }
 
-    func testPortraitPutsTheSelectorAboveGlobalsAndUsesTwoColumns() {
-        XCUIDevice.shared.orientation = .portrait
+    func testSupportsBothLandscapeDirectionsAndStaysWideOnPortraitRotation() {
+        XCUIDevice.shared.orientation = .landscapeRight
         let app = launchSnapshot()
-        let selector = app.buttons["amp-menu"]
-        let gate = knob("gate", in: app)
-        let volume = knob("volume-volume", in: app)
-        let treble = knob("eq-treble", in: app)
-        let mid = knob("eq-mid", in: app)
-        let bass = knob("eq-bass", in: app)
-        XCTAssertLessThan(selector.frame.maxY, gate.frame.minY)
-        XCTAssertEqual(selector.frame.midX, app.frame.midX, accuracy: 1)
-        XCTAssertEqual(volume.frame.midY, treble.frame.midY, accuracy: 1)
-        XCTAssertEqual(mid.frame.midY, bass.frame.midY, accuracy: 1)
-        XCTAssertEqual(volume.frame.midX, mid.frame.midX, accuracy: 1)
-        XCTAssertEqual(treble.frame.midX, bass.frame.midX, accuracy: 1)
-        XCTAssertLessThan(volume.frame.maxY, mid.frame.minY)
-        XCTAssertLessThan(bass.frame.maxY, knob("spring-mix", in: app).frame.minY)
-        attachScreenshot("Twin portrait")
+        let level = knob("ts9-level", in: app)
+        let mix = knob("spring-mix", in: app)
+
+        for orientation: UIDeviceOrientation in [.landscapeRight, .portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            XCTAssertEqual(level.frame.midY, mix.frame.midY, accuracy: 1)
+        }
     }
 
     private func launchSnapshot() -> XCUIApplication {

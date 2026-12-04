@@ -51,16 +51,15 @@ private struct RigRootView: View {
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            let portrait = width < geometry.size.height || width < 700
-            let top = TopStrip(rig: rig, width: width, stacked: portrait)
+            let top = TopStrip(rig: rig, width: width)
             let scale = width / 1194
-            let grille = portrait ? max(64, 100 * scale) : 137 * scale
+            let grille = 137 * scale
             let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
             let face = max(300, geometry.size.height - top.height - grille - footer)
             ScrollView {
                 VStack(spacing: 0) {
                     top
-                    TwinFaceplate(rig: rig, width: width, height: face, stacked: portrait)
+                    TwinFaceplate(rig: rig, width: width, height: face)
                     SilverGrille(scale: max(0.55, scale))
                         .frame(height: grille)
                     Color(rgb: 0x23251f).frame(height: footer)
