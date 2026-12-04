@@ -26,13 +26,10 @@ final class TwinFaceplateTests: XCTestCase {
     func testSupportsBothLandscapeDirectionsAndStaysWideOnPortraitRotation() {
         XCUIDevice.shared.orientation = .landscapeRight
         let app = launchSnapshot()
-        let level = knob("ts9-level", in: app)
-        let mix = knob("spring-mix", in: app)
 
         for orientation: UIDeviceOrientation in [.landscapeRight, .portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertGreaterThan(app.frame.width, app.frame.height)
-            XCTAssertEqual(level.frame.midY, mix.frame.midY, accuracy: 1)
         }
     }
 

@@ -80,6 +80,7 @@ final class TopStripTests: XCTestCase {
     }
 
     private func launch(fixture: String? = nil) -> XCUIApplication {
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchEnvironment["BAREAMP_TOP_STRIP_FIXTURE"] = fixture
         app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "TopStripTests.\(UUID())"
