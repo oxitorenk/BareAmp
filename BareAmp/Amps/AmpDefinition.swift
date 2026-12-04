@@ -28,4 +28,5 @@ struct AmpControl {
 
 struct AmpPanelBindings {
     let parameter: @MainActor (ParameterAddress) -> Binding<ParameterValue>?
+    let finishEdit: @MainActor () -> Void
 }

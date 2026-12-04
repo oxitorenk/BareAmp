@@ -16,17 +16,25 @@ struct TwinFaceplate: View {
                         standardGrid(groups).frame(minHeight: height)
                     }
                 case let .custom(makePanel):
-                    makePanel(AmpPanelBindings { address in
-                        guard let value = rig.ampParameter(at: address) else { return nil }
-                        return Binding(
-                            get: { rig.ampParameter(at: address) ?? value },
-                            set: {
-                                rig.setAmpParameter(address, to: $0)
-                                rig.finishParameterEdit()
-                            }
-                        )
-                    })
+                    VStack {
+                        AudioInputStatusView(rig: rig).padding(.horizontal, 20)
+                        makePanel(AmpPanelBindings(
+                            parameter: { address in
+                                guard let value = rig.ampParameter(at: address) else { return nil }
+                                return Binding(
+                                    get: { rig.ampParameter(at: address) ?? value },
+                                    set: {
+                                        if rig.selectedAmp?.id == amp.id {
+                                            rig.setAmpParameter(address, to: $0)
+                                        }
+                                    }
+                                )
+                            },
+                            finishEdit: rig.finishParameterEdit
+                        ))
+                    }
                     .frame(minHeight: height)
+
                 }
             }
         }

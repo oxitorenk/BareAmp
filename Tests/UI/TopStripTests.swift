@@ -42,11 +42,22 @@ final class TopStripTests: XCTestCase {
         app.buttons["British Crunch"].tap()
         XCTAssertTrue(amp.wait(for: \.label, toEqual: "British Crunch", timeout: 5))
         XCTAssertEqual(globalKnobs.map { $0.value as? String }, values)
+        XCTAssertTrue(app.staticTexts["BRITISH CRUNCH"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["knob-spring-mix"].exists)
+        let crunchKnobs = ["gain", "tone", "presence", "volume"].map {
+            app.descendants(matching: .any)["crunch-\($0)"].firstMatch
+        }
+        XCTAssertEqual(crunchKnobs.compactMap { $0.value as? String }, ["4.0", "0 dB", "0 dB", "5.0"])
+        let gain = crunchKnobs[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        gain.press(forDuration: 0.08, thenDragTo: gain.withOffset(CGVector(dx: 0, dy: -140)))
+        XCTAssertEqual(crunchKnobs[0].value as? String, "10.0")
 
         app.buttons["amp-right"].tap()
         XCTAssertTrue(amp.wait(for: \.label, toEqual: "’65 Twin Reverb", timeout: 5))
         app.buttons["amp-left"].tap()
         XCTAssertTrue(amp.wait(for: \.label, toEqual: "British Crunch", timeout: 5))
+        XCTAssertEqual(crunchKnobs[0].value as? String, "10.0")
+        XCTAssertEqual(globalKnobs.map { $0.value as? String }, values)
 
         input.tap()
         app.buttons["Stop listening"].tap()

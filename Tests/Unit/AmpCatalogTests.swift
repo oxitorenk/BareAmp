@@ -41,6 +41,18 @@ final class AmpCatalogTests: XCTestCase {
         XCTAssertEqual(twin.parameter(at: ParameterAddress(blockID: "ts9", parameterID: .enabled))?.control, .toggle)
     }
 
+    func testRegistersAOneKnobAmpWithCabinetWithoutProductionChanges() throws {
+        let amp = AmpDefinition(id: "example", name: "Example", blocks: [
+            BlockDefinition(id: "head", kind: .nam, assetPath: "head.nam"),
+            BlockDefinition(id: "cabinet", kind: .cabinetIR, assetPath: "cabinet/demo.wav"),
+            BlockDefinition(id: "volume", kind: .ampVolume, initialValues: [.volume: .number(5)])
+        ], panel: .standard([
+            AmpControlGroup(label: "Amp", controls: [AmpControl(address: volumeAddress, label: "Volume")])
+        ]))
+        XCTAssertEqual(try AmpCatalog(amps: [.twin, amp]).amp(id: "example")?.parameter(at: volumeAddress)?.control, .knob)
+        XCTAssertEqual(try AmpCatalog.production().amps.map(\.id), [AmpDefinition.twinID])
+    }
+
     func testDuplicateAmpIDsAreRejected() {
         XCTAssertThrowsError(try AmpCatalog(amps: [minimalAmp(), minimalAmp()])) { error in
             XCTAssertEqual(error as? AmpCatalogError, .duplicateAmpID("test_amp"))
