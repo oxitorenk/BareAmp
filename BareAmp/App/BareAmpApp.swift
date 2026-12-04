@@ -29,14 +29,16 @@ private struct RigRootView: View {
     @MainActor
     init(catalog: AmpCatalog) {
         #if DEBUG
-        let defaults = ProcessInfo.processInfo.environment["BAREAMP_UI_TEST_SETTINGS_SUITE"]
-            .flatMap { UserDefaults(suiteName: $0) } ?? .standard
+        let fixture = TopStripFixture.current
+        let suite = ProcessInfo.processInfo.environment["BAREAMP_UI_TEST_SETTINGS_SUITE"]
+            ?? fixture.map { "BareAmp.Fixture.\($0.rawValue)" }
+        let defaults = suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard
         #else
         let defaults = UserDefaults.standard
         #endif
         let host: any AudioHosting
         #if DEBUG
-        if let fixture = TopStripFixture.current { host = fixture.makeHost() }
+        if let fixture { host = fixture.makeHost() }
         else { host = AudioHost() }
         #else
         host = AudioHost()
@@ -48,79 +50,43 @@ private struct RigRootView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let width = geometry.size.width
+            let top = TopStrip(rig: rig, width: width)
+            let scale = width / 1194
+            let grille = 137 * scale
+            let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
+            let face = max(300, geometry.size.height - top.height - grille - footer)
             ScrollView {
                 VStack(spacing: 0) {
-                    TopStrip(rig: rig, width: geometry.size.width)
-                    VStack {
-                        AudioInputStatusView(rig: rig)
-                        if let amp = rig.selectedAmp, case let .standard(groups) = amp.panel {
-                            ForEach(groups.indices, id: \.self) { index in
-                                let group = groups[index]
-                                GroupBox(group.label) {
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], alignment: .leading) {
-                                        ForEach(group.controls, id: \.address) { control in
-                                            AmpParameterControl(rig: rig, control: control)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding()
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
+                    top
+                    TwinFaceplate(rig: rig, width: width, height: face)
+                    SilverGrille(scale: max(0.55, scale))
+                        .frame(height: grille)
+                    Color(rgb: 0x23251f).frame(height: footer)
                 }
+                .frame(minHeight: geometry.size.height, alignment: .top)
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .task { rig.start() }
+        .background(Color(rgb: 0x23251f).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+        .task {
+            #if DEBUG
+            if TopStripFixture.current == .snapshot {
+                rig.setAmpParameter(ParameterAddress(blockID: "ts9", parameterID: .enabled), to: .toggle(true))
+                rig.setAmpParameter(ParameterAddress(blockID: "spring", parameterID: .mix), to: .number(2))
+                rig.resumeListening()
+            }
+            #endif
+            rig.start()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: rig.appDidBecomeActive()
             case .background: rig.appDidEnterBackground()
             default: break
-            }
-        }
-    }
-}
-
-private struct AmpParameterControl: View {
-    @ObservedObject var rig: RigSession
-    let control: AmpControl
-
-    var body: some View {
-        let address = control.address
-        if let definition = rig.selectedAmp?.parameter(at: address),
-           let value = rig.ampParameter(at: address) {
-            switch (definition, value) {
-            case (.toggle, let .toggle(enabled)):
-                Toggle(control.label, isOn: Binding(
-                    get: { enabled },
-                    set: { value in
-                        rig.setAmpParameter(address, to: .toggle(value))
-                        rig.finishParameterEdit()
-                    }
-                ))
-                .accessibilityIdentifier("toggle-\(address.blockID)-\(address.parameterID.rawValue)")
-            case (let .number(_, range, step), let .number(number)):
-                if case let .number(defaultValue)? = rig.selectedAmp?.blocks
-                    .first(where: { $0.id == address.blockID })?.initialValues[address.parameterID] {
-                    RotaryKnob(
-                        title: control.label,
-                        scale: RotaryScale(range: range, step: step, defaultValue: defaultValue),
-                        value: Binding(
-                            get: {
-                                if case let .number(value)? = rig.ampParameter(at: address) { return value }
-                                return number
-                            },
-                            set: { rig.setAmpParameter(address, to: .number($0)) }
-                        ),
-                        formatted: { definition.displayText(for: .number($0)) ?? "" },
-                        finishEdit: rig.finishParameterEdit
-                    )
-                    .accessibilityIdentifier("knob-\(address.blockID)-\(address.parameterID.rawValue)")
-                }
-            default:
-                EmptyView()
             }
         }
     }

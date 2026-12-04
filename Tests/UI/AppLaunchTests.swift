@@ -2,6 +2,7 @@ import XCTest
 
 final class AppLaunchTests: XCTestCase {
     func testLaunchShowsTheSingleAmpAndUSBRecovery() {
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "AppLaunchTests.\(UUID())"
         app.launch()
@@ -17,6 +18,7 @@ final class AppLaunchTests: XCTestCase {
     }
 
     func testMicrophoneDenialOffersSettings() {
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "AppLaunchTests.\(UUID())"
         app.launch()
