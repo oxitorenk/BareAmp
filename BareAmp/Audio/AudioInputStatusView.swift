@@ -12,27 +12,25 @@ struct AudioInputStatusView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            panelWithTestGeometry(geometry.frame(in: .global))
+            panel
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #if DEBUG
+                .overlay(alignment: .bottomLeading) {
+                    if ProcessInfo.processInfo.environment["BAREAMP_TEST_MODAL_GEOMETRY"] == "1" {
+                        let frame = geometry.frame(in: .global)
+                        Text(verbatim: "\(frame.midX)|\(frame.midY)")
+                            .foregroundStyle(.clear)
+                            .allowsHitTesting(false)
+                            .accessibilityIdentifier("fixture-safe-area-center")
+                    }
+                }
+                #endif
         }
         .task(id: blocker) {
             headingFocused = false
             await Task.yield()
             if !Task.isCancelled { headingFocused = true }
         }
-    }
-
-    @ViewBuilder
-    private func panelWithTestGeometry(_ frame: CGRect) -> some View {
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["BAREAMP_TEST_MODAL_GEOMETRY"] == "1" {
-            panel.accessibilityValue("\(frame.midX),\(frame.midY)")
-        } else {
-            panel
-        }
-        #else
-        panel
-        #endif
     }
 
     private var panel: some View {

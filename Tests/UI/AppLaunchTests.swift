@@ -139,8 +139,10 @@ final class AppLaunchTests: XCTestCase {
     private func assertCenteredPanel(in app: XCUIApplication) {
         let panel = app.descendants(matching: .any)["audio-status-panel"].firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
-        let center = (panel.value as? String)?.split(separator: ",").compactMap { Double($0) } ?? []
-        guard center.count == 2 else { return XCTFail("Missing safe-area center for the panel") }
+        let marker = app.staticTexts["fixture-safe-area-center"]
+        XCTAssertTrue(marker.exists)
+        let center = marker.label.split(separator: "|").compactMap { Double($0) }
+        guard center.count == 2 else { return XCTFail("Invalid safe-area center: \(marker.label)") }
         XCTAssertEqual(panel.frame.midX, center[0], accuracy: 2)
         XCTAssertEqual(panel.frame.midY, center[1], accuracy: 2)
     }
