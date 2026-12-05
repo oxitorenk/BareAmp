@@ -1,6 +1,6 @@
 import Foundation
 
-enum AmpCatalogError: Error, Equatable {
+enum AmpCatalogError: LocalizedError, Equatable {
     case invalidAmpID(String)
     case duplicateAmpID(String)
     case invalidBlockID(ampID: String, blockID: String)
@@ -9,6 +9,20 @@ enum AmpCatalogError: Error, Equatable {
     case missingAsset(ampID: String, path: String)
     case invalidInitialValue(ampID: String, address: ParameterAddress)
     case invalidControlAddress(ampID: String, address: ParameterAddress)
+
+    var errorDescription: String? {
+        switch self {
+        case let .invalidAmpID(id): return "Amplifier identifier “\(id)” is invalid."
+        case let .duplicateAmpID(id): return "Amplifier “\(id)” is listed twice."
+        case let .invalidBlockID(ampID, blockID): return "Amplifier “\(ampID)” has an invalid block identifier “\(blockID)”."
+        case let .duplicateBlockID(ampID, blockID): return "Amplifier “\(ampID)” lists block “\(blockID)” twice."
+        case let .invalidAssetPath(ampID, path): return "Amplifier “\(ampID)” has an invalid asset path: \(path)."
+        case let .missingAsset(ampID, path): return "Amplifier “\(ampID)” is missing \(path)."
+        case let .invalidInitialValue(ampID, address): return "Amplifier “\(ampID)” has an invalid default for \(address.parameterID.rawValue)."
+        case let .invalidControlAddress(ampID, address): return "Amplifier “\(ampID)” has an invalid control for \(address.parameterID.rawValue)."
+        }
+    }
+
 }
 
 struct AmpCatalog {

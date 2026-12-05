@@ -79,6 +79,13 @@ final class TopStripTests: XCTestCase {
         app.buttons["amp-right"].tap()
         XCTAssertTrue(app.staticTexts["amp-switch-error"].waitForExistence(timeout: 5))
         XCTAssertEqual(amp.label, "’65 Twin Reverb")
+        XCTAssertFalse(app.staticTexts["audio-status-heading"].exists)
+        app.buttons["fixture-next-route"].tap()
+        XCTAssertTrue(app.staticTexts["Connect an audio interface"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["amp-switch-error"].exists)
+        for _ in 0..<4 { app.buttons["fixture-next-route"].tap() }
+        XCTAssertTrue(amp.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["amp-switch-error"].exists)
     }
 
     func testLandscapeReferenceSnapshots() {
@@ -88,7 +95,7 @@ final class TopStripTests: XCTestCase {
         attachLandscapeScreenshot(name: "Two amp landscape")
         two.terminate()
 
-        let one = launch()
+        let one = launch(fixture: "activeSingle")
         XCTAssertTrue(one.staticTexts["amp-title"].waitForExistence(timeout: 8))
         attachLandscapeScreenshot(name: "One amp landscape")
         XCTAssertEqual(one.staticTexts["amp-title"].frame.midX, one.frame.midX, accuracy: 1)

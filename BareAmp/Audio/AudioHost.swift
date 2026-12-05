@@ -426,7 +426,16 @@ final class AudioHost: AudioHosting {
 
     private func fail(_ error: Error) {
         removeGraph()
-        settle(.failed(error.localizedDescription, retryable: !(error is AmpRuntimeError)), releasingSession: true)
+        if let reason = error as? AmpRuntimeError {
+            switch reason {
+            case .missingTwinModel, .missingModel:
+                settle(.modelUnavailable(error.localizedDescription), releasingSession: true)
+            default:
+                settle(.failed(error.localizedDescription), releasingSession: true)
+            }
+        } else {
+            settle(.failed(error.localizedDescription, retryable: true), releasingSession: true)
+        }
     }
 
     private func removeGraph() {

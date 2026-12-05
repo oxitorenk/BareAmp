@@ -18,6 +18,7 @@ enum AudioHostState: Equatable {
     case interrupted
     case resumeRequired
     case active(AudioInputRoute)
+    case modelUnavailable(String)
     case failed(String, retryable: Bool = false)
 
     var canRetry: Bool {

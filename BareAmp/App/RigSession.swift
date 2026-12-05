@@ -6,6 +6,7 @@ final class RigSession: ObservableObject {
     let catalog: AmpCatalog
     @Published private var settings: RigSettings
     @Published private(set) var state: AudioHostState = .waitingForUSB
+    @Published private(set) var audioBlocker: AudioBlocker?
     @Published private(set) var ampSwitchError: String?
     @Published private(set) var pendingAmpID: String?
 
@@ -24,6 +25,11 @@ final class RigSession: ObservableObject {
 
         stateSubscription = host.stateUpdates.sink { [weak self] update in
             guard let self, self.didStart else { return }
+            let next = AudioBlocker.next(for: update, previous: self.audioBlocker)
+            if self.audioBlocker != next {
+                self.ampSwitchError = nil
+                self.audioBlocker = next
+            }
             self.state = update
         }
     }
@@ -44,10 +50,18 @@ final class RigSession: ObservableObject {
     }
 
     func retryAudio() {
-        if state.canRetry { host.retryAudio() }
+        guard state.canRetry, audioBlocker?.action(hasAlternative: false) == .retry else { return }
+        audioBlocker = .preparing
+        host.retryAudio()
     }
 
-    func selectAmp(_ id: String) async {
+    func selectAmp(_ id: String, fromBlocker: Bool = false) async {
+        let originatingBlocker = audioBlocker
+        if fromBlocker {
+            guard case .model? = originatingBlocker, pendingAmpID == nil else { return }
+        } else if originatingBlocker != nil {
+            return
+        }
         guard let amp = catalog.amp(id: id) else { return }
         selectionGeneration &+= 1
         let generation = selectionGeneration
@@ -68,6 +82,7 @@ final class RigSession: ObservableObject {
                 return
             } catch {
                 guard let self, !Task.isCancelled, generation == self.selectionGeneration else { return }
+                guard self.audioBlocker == originatingBlocker else { return }
                 self.ampSwitchError = error.localizedDescription
             }
         }
@@ -118,7 +133,7 @@ final class RigSession: ObservableObject {
 
     private func startAudio() {
         guard let amp = selectedAmp else {
-            state = .failed("No amplifier is available.")
+            audioBlocker = .catalog("There are no amplifiers in the catalog.")
             return
         }
 
