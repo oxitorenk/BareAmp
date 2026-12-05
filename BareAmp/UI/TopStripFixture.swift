@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 enum TopStripFixture: String {
-    case controls, failure, snapshot
+    case controls, failure, snapshot, oneInput, denied, interrupted, paused, missingModel
 
     static var current: Self? {
         ProcessInfo.processInfo.environment["BAREAMP_TOP_STRIP_FIXTURE"].flatMap(Self.init(rawValue:))
@@ -15,34 +15,42 @@ enum TopStripFixture: String {
     }
 
     func makeHost() -> any AudioHosting {
-        FixtureAudioHost(failsSwitch: self == .failure, showsSnapshotLevels: self == .snapshot)
+        FixtureAudioHost(fixture: self)
     }
 }
 
 @MainActor
 private final class FixtureAudioHost: AudioHosting {
     @Published private var state: AudioHostState = .waitingForUSB
-    private let failsSwitch: Bool
-    private let showsSnapshotLevels: Bool
+    private let fixture: TopStripFixture
 
     var stateUpdates: AnyPublisher<AudioHostState, Never> { $state.eraseToAnyPublisher() }
-    var inputLevel: Double { showsSnapshotLevels ? 0.42 : 0 }
-    var outputLevel: Double { showsSnapshotLevels ? 0.42 : 0 }
+    var inputLevel: Double { fixture == .snapshot ? 0.42 : 0 }
+    var outputLevel: Double { fixture == .snapshot ? 0.42 : 0 }
 
-    init(failsSwitch: Bool, showsSnapshotLevels: Bool) {
-        self.failsSwitch = failsSwitch
-        self.showsSnapshotLevels = showsSnapshotLevels
+    init(fixture: TopStripFixture) {
+        self.fixture = fixture
     }
 
     func start(configuration: RigAudioConfiguration) {
-        showRoute(channel: min(max(configuration.input.channel, 1), 2))
+        switch fixture {
+        case .denied: state = .permissionDenied
+        case .interrupted: state = .interrupted
+        case .paused: state = .resumeRequired
+        case .missingModel: state = .failed("Twin model unavailable.")
+        default: showRoute(channel: configuration.input.channel(on: "fixture", instrumentChannels: channelCount))
+        }
     }
 
-    func stop() { state = .stopped }
+    func retryAudio() {
+        if state == .resumeRequired { state = .waitingForUSB }
+    }
+
+    private var channelCount: Int { fixture == .oneInput ? 1 : 2 }
 
     func replaceAmp(with configuration: AmpAudioConfiguration) async throws {
         try await Task.sleep(for: .milliseconds(650))
-        if failsSwitch { throw FixtureError.unavailable }
+        if fixture == .failure { throw FixtureError.unavailable }
     }
 
     func selectInputChannel(_ selection: USBInputSelection) {
@@ -50,11 +58,11 @@ private final class FixtureAudioHost: AudioHosting {
     }
 
     func apply(_ change: RigAudioChange) {}
-    func recoverPermissionIfGranted() {}
+    func appDidBecomeActive() {}
 
     private func showRoute(channel: Int) {
         state = .active(AudioInputRoute(
-            inputID: "fixture", inputName: "Fixture", inputChannels: 2, selectedChannel: channel,
+            inputID: "fixture", inputName: "Fixture", inputChannels: channelCount, selectedChannel: channel,
             sampleRate: 48_000, bufferDuration: 128 / 48_000
         ))
     }

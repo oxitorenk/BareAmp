@@ -11,11 +11,10 @@ final class TopStripTests: XCTestCase {
         let input = app.buttons["input-menu"]
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         input.tap()
-        XCTAssertTrue(app.buttons["Resume listening"].exists)
-        XCTAssertFalse(app.buttons["Input 2"].exists)
-        app.buttons["Resume listening"].tap()
-
-        input.tap()
+        XCTAssertTrue(app.buttons["Input 1"].exists)
+        XCTAssertTrue(app.buttons["Input 2"].exists)
+        XCTAssertFalse(app.buttons["Resume listening"].exists)
+        XCTAssertFalse(app.buttons["Stop listening"].exists)
         app.buttons["Input 2"].tap()
         XCTAssertEqual(input.label, "Input 2")
         input.tap()
@@ -59,13 +58,18 @@ final class TopStripTests: XCTestCase {
         XCTAssertEqual(crunchKnobs[0].value as? String, "10.0")
         XCTAssertEqual(globalKnobs.map { $0.value as? String }, values)
 
-        input.tap()
-        app.buttons["Stop listening"].tap()
-        XCTAssertTrue(app.staticTexts["Listening stopped."].exists)
-        input.tap()
-        XCTAssertFalse(app.buttons["Input 1"].exists)
-        app.buttons["Resume listening"].tap()
         XCTAssertEqual(input.label, "Input 2")
+        XCTAssertFalse(app.staticTexts["Listening stopped."].exists)
+    }
+
+    func testOneInputRouteOnlyOffersInputOne() {
+        let app = launch(fixture: "oneInput")
+        let input = app.buttons["input-menu"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        XCTAssertTrue(app.buttons["Input 1"].exists)
+        XCTAssertFalse(app.buttons["Input 2"].exists)
+        XCTAssertFalse(app.buttons["Stop listening"].exists)
     }
 
     func testFailedAmpSelectionShowsErrorAndKeepsCurrentTitle() {

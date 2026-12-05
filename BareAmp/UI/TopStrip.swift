@@ -42,38 +42,37 @@ struct TopStrip: View {
         .environment(\.colorScheme, .dark)
     }
 
+    @ViewBuilder
     private var inputMenu: some View {
-        let route: AudioInputRoute? = if case let .active(route) = rig.state { route } else { nil }
-        let channel = route?.selectedChannel ?? rig.rememberedInput.channel
-        return Menu {
-            if let route {
+        if case let .active(route) = rig.state {
+            Menu {
                 ForEach(1...route.inputChannels, id: \.self) { candidate in
                     Button {
                         rig.selectInputChannel(candidate)
                     } label: {
-                        if candidate == channel {
+                        if candidate == route.selectedChannel {
                             Label("Input \(candidate)", systemImage: "checkmark")
                         } else {
                             Text("Input \(candidate)")
                         }
                     }
                 }
-                Divider()
+            } label: {
+                HStack(spacing: 7 * scale) {
+                    heading("Input \(route.selectedChannel)")
+                    chevron("down")
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
-            Button(rig.isListeningRequested ? "Stop listening" : "Resume listening") {
-                if rig.isListeningRequested { rig.stopListening() } else { rig.resumeListening() }
-            }
-        } label: {
-            HStack(spacing: 7 * scale) {
-                heading("Input \(channel)")
-                chevron("down")
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel("Input \(route.selectedChannel)")
+            .accessibilityIdentifier("input-menu")
+        } else {
+            heading("Input \(rig.rememberedInput.channel)")
+                .accessibilityLabel("Input \(rig.rememberedInput.channel)")
+                .accessibilityIdentifier("input-menu")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Input \(channel)")
-        .accessibilityIdentifier("input-menu")
     }
 
     @ViewBuilder

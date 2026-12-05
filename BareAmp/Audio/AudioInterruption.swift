@@ -14,7 +14,7 @@ enum AudioInterruption {
         self = shouldResume ? .clear : .awaitingUser
     }
 
-    mutating func userRequestedListening() {
+    mutating func retryAfterInterruption() {
         if self == .awaitingUser { self = .clear }
     }
 }

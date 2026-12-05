@@ -5,7 +5,7 @@ final class AudioInterruptionTests: XCTestCase {
     func testRetryDuringSystemInterruptionCannotReactivate() {
         var state = AudioInterruption.clear
         state.began()
-        state.userRequestedListening()
+        state.retryAfterInterruption()
         XCTAssertFalse(state.allowsActivation)
         state.ended(shouldResume: true)
         XCTAssertTrue(state.allowsActivation)
@@ -18,7 +18,7 @@ final class AudioInterruptionTests: XCTestCase {
         XCTAssertFalse(state.allowsActivation)
         state.ended(shouldResume: true)
         XCTAssertFalse(state.allowsActivation)
-        state.userRequestedListening()
+        state.retryAfterInterruption()
         XCTAssertTrue(state.allowsActivation)
     }
 }
