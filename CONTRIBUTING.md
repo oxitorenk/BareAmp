@@ -15,6 +15,24 @@ scripts/build-release.sh
 
 The first script generates the Xcode project, prepares the pinned native sources, and runs the simulator tests. The second builds the public Release configuration. The private Twin playback tests require the approved local capture. For changes that depend on USB routing, latency, or listening, record what you verified on an iPad separately from the simulator results.
 
+## Test Twin on an iPad
+
+Use a signing team with access to the device. Put the Auto Guitar Rig Twin CLEAN SM57 capture in `LocalAssets/Twin/twin-clean.nam`, connect the iPad to the Mac, and copy its identifier from Xcode’s Devices and Simulators window.
+
+```sh
+scripts/build-private-device.sh <physical-iPad-id>
+```
+
+The script checks the capture hash, signs the Debug build, and installs it. Connect the guitar to the USB interface and route monitoring through the interface. Twin runs locally after installation. BareAmp requests microphone access with the message in [Config/Info.plist](Config/Info.plist) and enables background audio so the guitar can keep playing alongside a backing track. See the [iPad layout](Design/BareAmp-iPad.png) for the control positions.
+
+## Check distribution assets
+
+Run `python3 scripts/check-distribution.py public-source .` to check the current tracked files. `scripts/build-release.sh` checks the built iPad app and writes `ReleaseInventory.json` under the build's DerivedData directory. To record the source inventory as well, pass `--inventory` with an output path outside the tracked files.
+
+Record each asset's repository or bundle path, SHA-256, license, and approval in the corresponding section of [Config/DistributionAssets.json](Config/DistributionAssets.json). The two sections cover tracked source and the Release bundle. The test-only identity model and cabinet responses are generated fixtures. The British Crunch preview assets have their own [source and license](BareAmp/Amps/british-crunch).
+
+[Dependencies.lock](Dependencies.lock) records the upstream commits and the files used by BareAmp. To update a dependency, review the new revision's license and used paths, update the pin and affected files, refresh [ThirdPartyNotices](ThirdPartyNotices), and rerun the simulator and Release commands above.
+
 ## Open a pull request
 
 Start from current `main` and use a branch name in lowercase `snake_case`. Keep the change focused and use short English commit messages such as `fix: restore the selected input`.
