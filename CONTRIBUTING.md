@@ -17,7 +17,7 @@ The first script generates the Xcode project, prepares the pinned native sources
 
 ## Test Twin on an iPad
 
-Use a signing team with access to the device. Put the Auto Guitar Rig Twin CLEAN SM57 capture in `LocalAssets/Twin/twin-clean.nam`, connect the iPad to the Mac, and find its identifier with `xcrun devicectl list devices`.
+Use a signing team with access to the device. Put the Auto Guitar Rig Twin CLEAN SM57 capture in `LocalAssets/Twin/twin-clean.nam`, connect the iPad to the Mac, and copy its identifier from Xcode’s Devices and Simulators window.
 
 ```sh
 scripts/build-private-device.sh <physical-iPad-id>
