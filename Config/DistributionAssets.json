@@ -1,0 +1,30 @@
+{
+  "public-source": {
+    "Tests/Fixtures/Cabinet/Assets/cabinet-test/ir/two-tap.wav": {
+      "sha256": "0fb603eeed63e0bb656838ca3e70d37991848b2e5dbeddd3f47021c12a2464fc",
+      "license": "LicenseRef-BareAmp-1.0",
+      "approval": "BareAmp-generated test fixture, repository LICENSE"
+    },
+    "Tests/Fixtures/Cabinet/Assets/cabinet-test/ir/unit.wav": {
+      "sha256": "ea852baaceeaedb73336ca65afa09e28da8038092eaa6920532bc64bb6850443",
+      "license": "LicenseRef-BareAmp-1.0",
+      "approval": "BareAmp-generated test fixture, repository LICENSE"
+    },
+    "Tests/Fixtures/test-only-linear-identity.nam": {
+      "sha256": "41f462716e03a6696a2fe008d42c6b5806c872f723e685edcecb800aa2380664",
+      "license": "LicenseRef-BareAmp-1.0",
+      "approval": "BareAmp-generated test fixture, repository LICENSE"
+    },
+    "BareAmp/Amps/british-crunch/PreviewAssets/cabinet/synthetic.wav": {
+      "sha256": "463d2dc33898a8e729252f36136aabcfb81814a356afcc988897148da1b00528",
+      "license": "CC0-1.0",
+      "approval": "BareAmp-generated British Crunch fixture, accompanying LICENSE"
+    },
+    "BareAmp/Amps/british-crunch/PreviewAssets/synthetic-head.nam": {
+      "sha256": "b88fd22b4e7cb773f4b615ea78e2a22cd903f256706e8d7b782b15e538ea7623",
+      "license": "CC0-1.0",
+      "approval": "BareAmp-generated British Crunch fixture, accompanying LICENSE"
+    }
+  },
+  "public-app": {}
+}
