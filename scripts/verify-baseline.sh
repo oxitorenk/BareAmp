@@ -22,4 +22,9 @@ for app in "$products/Debug-iphonesimulator/BareAmp.app" "$products/Release-ipho
         exit 1
     fi
 done
+release_app="$products/Release-iphoneos/BareAmp.app"
+if [[ -e "$release_app/PreviewAmpAssets" ]]; then
+    printf 'Unexpected preview amp assets in %s\n' "$release_app" >&2
+    exit 1
+fi
 printf 'Baseline passed. Build products: %s\n' "$products"
