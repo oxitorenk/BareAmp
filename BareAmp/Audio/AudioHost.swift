@@ -164,6 +164,14 @@ final class AudioHost: AudioHosting {
         session.availableInputs?.filter { $0.portType == .usbAudio } ?? []
     }
 
+    private func preferredUSB(for selection: USBInputSelection) -> AVAudioSessionPortDescription? {
+        let available = availableUSB
+        let current = session.currentRoute.inputs
+        return available.first { $0.uid == selection.portID }
+            ?? (current.count == 1 ? current.first { $0.portType == .usbAudio } : nil)
+            ?? available.first
+    }
+
     private var currentRoute: USBAudioRoute {
         let route = session.currentRoute
         let port = { (port: AVAudioSessionPortDescription) in
@@ -228,14 +236,9 @@ final class AudioHost: AudioHosting {
                 try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers])
             }
 
-            let discoveredRoute = currentRoute
-            let available = availableUSB
-            let preferred = available.first { $0.uid == configuration.input.portID }
-            let current = session.currentRoute.inputs.first { $0.uid == discoveredRoute.inputID }
-            let usb = preferred ?? current ?? available.first
             let permissionAction = permission.action(
-                hasUSB: usb != nil, foreground: UIApplication.shared.applicationState == .active,
-                requested: permissionRequested
+                hasUSB: preferredUSB(for: configuration.input) != nil,
+                foreground: UIApplication.shared.applicationState == .active, requested: permissionRequested
             )
             switch permissionAction {
             case .waitForUSB:
@@ -260,13 +263,17 @@ final class AudioHost: AudioHosting {
             case .checkRoute:
                 break
             }
-            guard let usb else { return }
-
             if !sessionActive {
                 try? session.setPreferredSampleRate(48_000)
                 try? session.setPreferredIOBufferDuration(128.0 / 48_000)
                 try session.setActive(true)
                 sessionActive = true
+            }
+
+            // Activation can change the ports, including while unplugging a device.
+            guard let usb = preferredUSB(for: configuration.input) else {
+                settle(.waitingForUSB, releasingSession: true)
+                return
             }
 
             if currentRoute.inputID != usb.uid {
@@ -387,7 +394,7 @@ final class AudioHost: AudioHosting {
 
     private func matches(_ context: USBContext) -> Bool {
         let route = currentRoute
-        return permission == .granted
+        return categoryConfigured && permission == .granted
             && route.inputID == context.route.inputID && route.outputID == context.outputID
             && session.sampleRate == context.route.sampleRate
             && session.ioBufferDuration == context.route.bufferDuration
