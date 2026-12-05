@@ -7,9 +7,8 @@ final class RigSessionTests: XCTestCase {
     private let volume = ParameterAddress(blockID: "volume", parameterID: .volume)
     private let drive = ParameterAddress(blockID: "ts9", parameterID: .drive)
 
-    func testFreshInstallUsesSoundDefaultsAndWaitsForAnExplicitStart() throws {
+    func testFreshInstallStartsOnceWithSoundDefaults() throws {
         let (rig, host, _) = try makeRig()
-        rig.start()
         XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
         XCTAssertEqual(rig.globals, GlobalSettings())
         XCTAssertEqual(rig.rememberedInput, .firstAvailable)
@@ -19,7 +18,7 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(rig.ampParameter(at: ParameterAddress(blockID: "spring", parameterID: .mix)), .number(1.5))
         XCTAssertTrue(host.starts.isEmpty)
 
-        rig.resumeListening()
+        rig.start()
         XCTAssertEqual(host.starts.count, 1)
         XCTAssertEqual(host.starts.first?.amp.definition.id, AmpDefinition.twinID)
         XCTAssertEqual(host.starts.first?.amp.values[volume], .number(5))
@@ -50,7 +49,8 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(started.globals.inputGainDB, 3)
         XCTAssertEqual(started.globals.outputGainDB, -4)
         XCTAssertEqual(started.globals.gate, .thresholdDB(-80))
-        XCTAssertEqual(store.load().listeningEnabled, true)
+        rig.finishParameterEdit()
+        XCTAssertEqual(store.load().ampID, "second")
     }
 
     func testLegacyAndInvalidFieldsRestoreIndependently() throws {
@@ -102,7 +102,7 @@ final class RigSessionTests: XCTestCase {
     func testFailedAmpSwitchKeepsActiveAndSavedAmp() async throws {
         let catalog = try AmpCatalog(amps: [.twin, amp("second")])
         let (rig, host, store) = try makeRig(catalog: catalog)
-        rig.resumeListening()
+        rig.start()
         rig.setAmpParameter(volume, to: .number(6.4))
         rig.finishParameterEdit()
 
@@ -120,7 +120,7 @@ final class RigSessionTests: XCTestCase {
     func testEachAmpKeepsItsOwnParameterValues() async throws {
         let catalog = try AmpCatalog(amps: [.twin, amp("second")])
         let (rig, host, store) = try makeRig(catalog: catalog)
-        rig.resumeListening()
+        rig.start()
 
         rig.setAmpParameter(volume, to: .number(7))
         await rig.selectAmp("second")
@@ -137,7 +137,7 @@ final class RigSessionTests: XCTestCase {
     func testNewerAmpSelectionCancelsAnOlderPreparation() async throws {
         let catalog = try AmpCatalog(amps: [.twin, amp("second"), amp("third")])
         let (rig, host, store) = try makeRig(catalog: catalog)
-        rig.resumeListening()
+        rig.start()
 
         let preparing = expectation(description: "Second amp preparing")
         var release: CheckedContinuation<Void, Never>?
@@ -168,14 +168,14 @@ final class RigSessionTests: XCTestCase {
 
     func testParameterAndGlobalEditsPersistAtDragEndAndInBackgroundWithoutStopping() throws {
         let (rig, host, store) = try makeRig()
-        rig.resumeListening()
+        rig.start()
         host.emit(.active(route("interface-a", channel: 1)))
 
         rig.setAmpParameter(volume, to: .number(6.5))
         rig.setGlobal(.inputGainDB(3))
         rig.setAmpParameter(volume, to: .number(.infinity))
         rig.setGlobal(.outputGainDB(.nan))
-        XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["volume"]?["volume"], .number(5))
+        XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["volume"]?["volume"], nil)
         XCTAssertEqual(store.load().globals.inputGainDB, 0)
 
         rig.finishParameterEdit()
@@ -188,14 +188,13 @@ final class RigSessionTests: XCTestCase {
         rig.appDidBecomeActive()
         XCTAssertEqual(store.load().globals.gate, .thresholdDB(-80))
         XCTAssertEqual(host.appliedCount, 3)
-        XCTAssertEqual(host.stops, 0)
         XCTAssertEqual(host.starts.count, 1)
-        XCTAssertEqual(host.permissionRecoveries, 1)
+        XCTAssertEqual(host.foregroundEvents, 1)
     }
 
     func testRouteLossAndFallbackDoNotOverwriteTheRememberedChoice() throws {
         let (rig, host, store) = try makeRig()
-        rig.resumeListening()
+        rig.start()
         host.emit(.active(route("interface-a", channel: 1)))
         rig.selectInputChannel(2)
         let selected = USBInputSelection(portID: "interface-a", channel: 2)
@@ -212,7 +211,7 @@ final class RigSessionTests: XCTestCase {
 
     func testFallbackChannelDoesNotReplaceTheRememberedInterface() throws {
         let (rig, host, store) = try makeRig()
-        rig.resumeListening()
+        rig.start()
         host.emit(.active(route("interface-a", channel: 1)))
         rig.selectInputChannel(2)
         host.emit(.active(route("interface-b", channel: 1)))
@@ -227,16 +226,15 @@ final class RigSessionTests: XCTestCase {
 
     func testPermissionAndRouteRecoveryKeepTheRequestedSession() throws {
         let (rig, host, _) = try makeRig()
-        rig.resumeListening()
+        rig.start()
         host.emit(.permissionDenied)
         rig.appDidBecomeActive()
-        XCTAssertEqual(host.permissionRecoveries, 1)
+        XCTAssertEqual(host.foregroundEvents, 1)
         XCTAssertEqual(rig.state, .permissionDenied)
 
         host.emit(.active(route("interface-a", channel: 1)))
         rig.appDidEnterBackground()
         host.emit(.waitingForUSB)
-        XCTAssertTrue(rig.isListeningRequested)
         XCTAssertEqual(rig.state, .waitingForUSB)
 
         host.emit(.active(AudioInputRoute(inputID: "interface-a", inputName: "interface-a",
@@ -248,7 +246,6 @@ final class RigSessionTests: XCTestCase {
             XCTFail("Expected the reconfigured route")
         }
         XCTAssertEqual(host.starts.count, 1)
-        XCTAssertEqual(host.stops, 0)
     }
 
     func testAmpVolumeAndGlobalOutputRemainSeparateAfterRelaunch() throws {
@@ -262,25 +259,50 @@ final class RigSessionTests: XCTestCase {
         XCTAssertEqual(restored.globals.outputGainDB, -6)
     }
 
-    func testManualStopStaysStoppedAcrossRouteEventsAndRelaunch() throws {
-        let (rig, host, store) = try makeRig()
-        rig.resumeListening()
-        rig.stopListening()
-        host.emit(.waitingForUSB)
-        host.emit(.active(route("interface-a", channel: 1)))
-        XCTAssertEqual(rig.state, .stopped)
-        XCTAssertEqual(host.stops, 1)
-        XCTAssertEqual(store.load().listeningEnabled, false)
+    func testLegacyListeningPreferenceDoesNotAffectStartupOrSurviveSaving() throws {
+        for legacyKey in ["", ",\"listeningEnabled\":false", ",\"listeningEnabled\":true"] {
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: "RigSessionTests.\(UUID())"))
+            defaults.set(Data(#"{"version":1,"ampID":"twin","usbInput":{"portID":"interface-a","channel":2}"#.utf8)
+                + Data((legacyKey + "}").utf8), forKey: SettingsStore.payloadKey)
+            let store = SettingsStore(defaults: defaults)
+            let host = TestAudioHost()
+            let rig = try RigSession(catalog: AmpCatalog.production(), host: host, store: store)
+            rig.setAmpParameter(volume, to: .number(6.5))
+            XCTAssertEqual(host.appliedCount, 0)
+            rig.start()
+            rig.start()
+            XCTAssertEqual(host.starts.count, 1)
+            XCTAssertEqual(host.starts.first?.input.channel, 2)
+            XCTAssertEqual(host.starts.first?.amp.values[volume], .number(6.5))
 
-        let restartHost = TestAudioHost()
-        let restored = try RigSession(catalog: AmpCatalog.production(), host: restartHost, store: store)
-        restored.start()
-        XCTAssertEqual(restored.state, .stopped)
-        XCTAssertTrue(restartHost.starts.isEmpty)
+            rig.setGlobal(.inputGainDB(3))
+            rig.setAmpParameter(drive, to: .number(4))
+            XCTAssertEqual(host.appliedCount, 2)
+            rig.appDidEnterBackground()
+            let payload = try XCTUnwrap(defaults.data(forKey: SettingsStore.payloadKey))
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+            XCTAssertNil(object["listeningEnabled"])
+            XCTAssertEqual(store.load().usbInput.channel, 2)
+            XCTAssertEqual(store.load().ampID, AmpDefinition.twinID)
+            XCTAssertEqual(store.load().globals.inputGainDB, 3)
+            XCTAssertEqual(store.load().ampValues[AmpDefinition.twinID]?["ts9"]?["drive"], .number(4))
+        }
+    }
 
-        restored.resumeListening()
-        XCTAssertEqual(restartHost.starts.count, 1)
-        XCTAssertEqual(store.load().listeningEnabled, true)
+    func testRetryIsOnlyForwardedForRecoverableStates() throws {
+        let (rig, host, _) = try makeRig()
+        rig.start()
+        for state: AudioHostState in [.waitingForUSB, .interrupted, .permissionDenied, .failed("Model unavailable")] {
+            host.emit(state)
+            rig.retryAudio()
+        }
+        XCTAssertEqual(host.retries, 0)
+        for state: AudioHostState in [.resumeRequired, .failed("Session busy", retryable: true)] {
+            host.emit(state)
+            rig.retryAudio()
+        }
+        XCTAssertEqual(host.retries, 2)
+        XCTAssertEqual(host.starts.count, 1)
     }
 
     func testSoundTaperAndIndependentGateSettings() throws {
@@ -340,9 +362,9 @@ private final class TestAudioHost: AudioHosting {
     let outputLevel = 0.0
     var starts: [RigAudioConfiguration] = []
     var selectedInputs: [USBInputSelection] = []
-    var stops = 0
+    var retries = 0
     var appliedCount = 0
-    var permissionRecoveries = 0
+    var foregroundEvents = 0
     var activeAmpID: String?
     var prepareAmp: ((AmpAudioConfiguration) async throws -> Void)?
 
@@ -359,8 +381,8 @@ private final class TestAudioHost: AudioHosting {
         activeAmpID = configuration.definition.id
     }
 
-    func stop() { stops += 1 }
+    func retryAudio() { retries += 1 }
     func selectInputChannel(_ selection: USBInputSelection) { selectedInputs.append(selection) }
     func apply(_ change: RigAudioChange) { appliedCount += 1 }
-    func recoverPermissionIfGranted() { permissionRecoveries += 1 }
+    func appDidBecomeActive() { foregroundEvents += 1 }
 }

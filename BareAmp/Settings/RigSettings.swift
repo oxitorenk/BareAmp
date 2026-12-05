@@ -121,8 +121,6 @@ struct RigSettings: Codable {
     var usbInput: USBInputSelection = .firstAvailable
     var globals = GlobalSettings()
     var ampValues: AmpValues = [:]
-    // A fresh install waits for a deliberate first start before requesting microphone access.
-    var listeningEnabled: Bool?
 
     init() {}
 
@@ -151,7 +149,6 @@ struct RigSettings: Codable {
         if let legacyTwin = ampValues.removeValue(forKey: "twin"), ampValues[AmpDefinition.twinID] == nil {
             ampValues[AmpDefinition.twinID] = legacyTwin
         }
-        listeningEnabled = try? values.decode(Bool.self, forKey: .listeningEnabled)
     }
 }
 

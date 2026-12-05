@@ -77,7 +77,6 @@ private struct RigRootView: View {
             if TopStripFixture.current == .snapshot {
                 rig.setAmpParameter(ParameterAddress(blockID: "ts9", parameterID: .enabled), to: .toggle(true))
                 rig.setAmpParameter(ParameterAddress(blockID: "spring", parameterID: .mix), to: .number(2))
-                rig.resumeListening()
             }
             #endif
             rig.start()

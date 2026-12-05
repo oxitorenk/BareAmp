@@ -22,11 +22,8 @@ final class RigSession: ObservableObject {
         self.store = store
         settings = Self.restore(store.load(), in: catalog)
 
-        if settings.listeningEnabled == false {
-            state = .stopped
-        }
         stateSubscription = host.stateUpdates.sink { [weak self] update in
-            guard let self, self.didStart, self.isListeningRequested else { return }
+            guard let self, self.didStart else { return }
             self.state = update
         }
     }
@@ -37,28 +34,17 @@ final class RigSession: ObservableObject {
 
     var globals: GlobalSettings { settings.globals }
     var rememberedInput: USBInputSelection { settings.usbInput }
-    var isListeningRequested: Bool { settings.listeningEnabled == true }
     var inputLevel: Double { host.inputLevel }
     var outputLevel: Double { host.outputLevel }
 
     func start() {
         guard !didStart else { return }
         didStart = true
-        if isListeningRequested { startAudio() }
-    }
-
-    func stopListening() {
-        settings.listeningEnabled = false
-        state = .stopped
-        host.stop()
-        store.save(settings)
-    }
-
-    func resumeListening() {
-        didStart = true
-        settings.listeningEnabled = true
-        store.save(settings)
         startAudio()
+    }
+
+    func retryAudio() {
+        if state.canRetry { host.retryAudio() }
     }
 
     func selectAmp(_ id: String) async {
@@ -103,7 +89,7 @@ final class RigSession: ObservableObject {
 
     func setGlobal(_ command: GlobalCommand) {
         guard settings.globals.apply(command) else { return }
-        if isListeningRequested { host.apply(.global(command)) }
+        if didStart { host.apply(.global(command)) }
     }
 
     func ampParameter(at address: ParameterAddress) -> ParameterValue? {
@@ -115,7 +101,7 @@ final class RigSession: ObservableObject {
         guard let amp = selectedAmp, amp.parameter(at: address)?.accepts(value) == true else { return }
 
         settings.ampValues[amp.id, default: [:]][address.blockID, default: [:]][address.parameterID.rawValue] = value
-        if isListeningRequested { host.apply(.ampParameter(address, value)) }
+        if didStart { host.apply(.ampParameter(address, value)) }
     }
 
     func finishParameterEdit() {
@@ -127,7 +113,7 @@ final class RigSession: ObservableObject {
     }
 
     func appDidBecomeActive() {
-        if isListeningRequested { host.recoverPermissionIfGranted() }
+        if didStart { host.appDidBecomeActive() }
     }
 
     private func startAudio() {

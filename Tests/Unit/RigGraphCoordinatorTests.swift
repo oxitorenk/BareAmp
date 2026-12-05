@@ -123,4 +123,33 @@ final class RigGraphCoordinatorTests: XCTestCase {
             XCTAssertEqual(coordinator.current, new)
         }
     }
+
+    func testOldPreparationErrorAfterReconnectCannotReplaceCurrentGraph() async throws {
+        let coordinator = RigGraphCoordinator<Prepared>()
+        let preparing = expectation(description: "Old route is preparing")
+        var release: CheckedContinuation<Void, Never>?
+        let pending = Task {
+            try await coordinator.replace {
+                await withCheckedContinuation { continuation in
+                    release = continuation
+                    preparing.fulfill()
+                }
+                throw PreparationError.invalidModel
+            } install: { _, _ in
+                XCTFail("Old route reached installation")
+            }
+        }
+
+        await fulfillment(of: [preparing], timeout: 2)
+        coordinator.disconnect { _ in }
+        let new = Prepared(amp: "clean", sampleRate: 44_100)
+        try await coordinator.replace { new } install: { _, _ in }
+        release?.resume()
+        do {
+            try await pending.value
+            XCTFail("An old preparation failure must be discarded")
+        } catch is CancellationError {
+            XCTAssertEqual(coordinator.current, new)
+        }
+    }
 }

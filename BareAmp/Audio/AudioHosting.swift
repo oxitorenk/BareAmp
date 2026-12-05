@@ -11,7 +11,6 @@ struct AudioInputRoute: Equatable {
 }
 
 enum AudioHostState: Equatable {
-    case stopped
     case preparing
     case waitingForUSB
     case waitingForUSBOutput(inputName: String)
@@ -19,7 +18,14 @@ enum AudioHostState: Equatable {
     case interrupted
     case resumeRequired
     case active(AudioInputRoute)
-    case failed(String)
+    case failed(String, retryable: Bool = false)
+
+    var canRetry: Bool {
+        switch self {
+        case .resumeRequired, .failed(_, retryable: true): return true
+        default: return false
+        }
+    }
 }
 
 struct AmpAudioConfiguration {
@@ -45,10 +51,10 @@ protocol AudioHosting: AnyObject {
     var outputLevel: Double { get }
 
     func start(configuration: RigAudioConfiguration)
-    func stop()
+    func retryAudio()
     /// Keep the previous rig until this operation succeeds. Check cancellation before committing a replacement.
     func replaceAmp(with configuration: AmpAudioConfiguration) async throws
     func selectInputChannel(_ selection: USBInputSelection)
     func apply(_ change: RigAudioChange)
-    func recoverPermissionIfGranted()
+    func appDidBecomeActive()
 }

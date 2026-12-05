@@ -10,16 +10,12 @@ struct AudioInputStatusView: View {
                 Text(error).accessibilityIdentifier("amp-switch-error")
             } else {
                 switch rig.state {
-                case .stopped:
-                    Text("Listening stopped.")
                 case .preparing:
                     ProgressView("Preparing audio")
                 case .waitingForUSB:
                     Text("Connect a USB audio interface.")
-                    if rig.isListeningRequested { retry }
                 case .waitingForUSBOutput:
                     Text("Select USB audio output in Control Center.")
-                    if rig.isListeningRequested { retry }
                 case .permissionDenied:
                     Text("Allow microphone access for instrument input.")
                     Button("Open Settings") {
@@ -30,9 +26,9 @@ struct AudioInputStatusView: View {
                 case .resumeRequired:
                     Text("Audio paused after an interruption.")
                     retry
-                case let .failed(message):
+                case let .failed(message, retryable):
                     Text(message)
-                    if rig.isListeningRequested { retry }
+                    if retryable { retry }
                 case .active:
                     EmptyView()
                 }
@@ -44,12 +40,12 @@ struct AudioInputStatusView: View {
 
     private var showsAmpError: Bool {
         switch rig.state {
-        case .active, .stopped, .waitingForUSB: return true
+        case .active, .waitingForUSB: return true
         default: return false
         }
     }
 
     private var retry: some View {
-        Button("Retry audio", action: rig.resumeListening)
+        Button("Retry audio", action: rig.retryAudio)
     }
 }
