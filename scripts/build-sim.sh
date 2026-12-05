@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/build-common.sh"
 
-private_twin=NO
+private_twin=${BAREAMP_PRIVATE_TWIN:-}
 case "${1:-}" in
     '') ;;
     --private-twin)
