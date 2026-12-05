@@ -16,7 +16,12 @@ struct BareAmpApp: App {
             case let .success(catalog):
                 RigRootView(catalog: catalog)
             case let .failure(error):
-                Text(error.localizedDescription)
+                ZStack {
+                    Color(rgb: 0x23251f).ignoresSafeArea()
+                    AudioInputStatusView(blocker: .catalog(error.localizedDescription))
+                }
+                .preferredColorScheme(.dark)
+                .statusBarHidden()
             }
         }
     }
@@ -25,6 +30,9 @@ struct BareAmpApp: App {
 private struct RigRootView: View {
     @StateObject private var rig: RigSession
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @AccessibilityFocusState(for: .voiceOver) private var inputFocused: Bool
+    @State private var hadBlocker = false
 
     @MainActor
     init(catalog: AmpCatalog) {
@@ -49,26 +57,50 @@ private struct RigRootView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let top = TopStrip(rig: rig, width: width)
-            let scale = width / 1194
-            let grille = 137 * scale
-            let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
-            let face = max(300, geometry.size.height - top.height - grille - footer)
-            ScrollView {
-                VStack(spacing: 0) {
-                    top
-                    TwinFaceplate(rig: rig, width: width, height: face)
-                    SilverGrille(scale: max(0.55, scale))
-                        .frame(height: grille)
-                    Color(rgb: 0x23251f).frame(height: footer)
-                }
-                .frame(minHeight: geometry.size.height, alignment: .top)
+        ZStack {
+            rigView
+                .blur(radius: rig.audioBlocker != nil && !reduceTransparency ? 8 : 0)
+                .disabled(rig.audioBlocker != nil)
+                .allowsHitTesting(rig.audioBlocker == nil)
+                .accessibilityHidden(rig.audioBlocker != nil)
+
+            if let blocker = rig.audioBlocker {
+                Color.black.opacity(reduceTransparency ? 1 : 0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture {}
+                    .accessibilityHidden(true)
+                AudioInputStatusView(
+                    blocker: blocker,
+                    alternatives: rig.catalog.amps.filter { $0.id != rig.selectedAmp?.id },
+                    pendingAmpID: rig.pendingAmpID,
+                    switchError: rig.ampSwitchError,
+                    retry: rig.retryAudio,
+                    selectAmp: { id in Task { await rig.selectAmp(id, fromBlocker: true) } }
+                )
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
         }
+        .task(id: rig.audioBlocker != nil) {
+            if rig.audioBlocker != nil {
+                hadBlocker = true
+                inputFocused = false
+            } else if hadBlocker {
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                inputFocused = true
+                hadBlocker = false
+            }
+        }
+        #if DEBUG
+        .overlay(alignment: .topTrailing) {
+            if TopStripFixture.current?.allowsRouteEvents == true {
+                Button("Next test route") {
+                    NotificationCenter.default.post(name: TopStripFixture.routeEvent, object: nil)
+                }
+                .accessibilityIdentifier("fixture-next-route")
+                .padding(8)
+            }
+        }
+        #endif
         .background(Color(rgb: 0x23251f).ignoresSafeArea())
         .preferredColorScheme(.dark)
         .statusBarHidden()
@@ -89,4 +121,39 @@ private struct RigRootView: View {
             }
         }
     }
+
+    private var rigView: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let top = TopStrip(rig: rig, width: width, inputFocused: $inputFocused)
+            let scale = width / 1194
+            let grille = 137 * scale
+            let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
+            let face = max(300, geometry.size.height - top.height - grille - footer)
+            ScrollView {
+                VStack(spacing: 0) {
+                    top
+                    TwinFaceplate(rig: rig, width: width, height: face)
+                        .overlay(alignment: .topLeading) {
+                            if case .active = rig.state, let error = rig.ampSwitchError {
+                                Text(error)
+                                    .font(.callout)
+                                    .padding(10)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                                    .padding(.horizontal, 20)
+                                    .padding(.top, 10)
+                                    .accessibilityIdentifier("amp-switch-error")
+                            }
+                        }
+                    SilverGrille(scale: max(0.55, scale))
+                        .frame(height: grille)
+                    Color(rgb: 0x23251f).frame(height: footer)
+                }
+                .frame(minHeight: geometry.size.height, alignment: .top)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
 }

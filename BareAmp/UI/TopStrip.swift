@@ -3,6 +3,7 @@ import SwiftUI
 struct TopStrip: View {
     @ObservedObject var rig: RigSession
     let width: CGFloat
+    let inputFocused: AccessibilityFocusState<Bool>.Binding
 
     private var compact: Bool { width < 600 }
     private var scale: CGFloat { min(1.15, max(0.75, width / 1194)) }
@@ -68,6 +69,7 @@ struct TopStrip: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Input \(route.selectedChannel)")
             .accessibilityIdentifier("input-menu")
+            .accessibilityFocused(inputFocused)
         } else {
             heading("Input \(rig.rememberedInput.channel)")
                 .accessibilityLabel("Input \(rig.rememberedInput.channel)")
@@ -95,6 +97,7 @@ struct TopStrip: View {
                         ampTitle(amp.name, showsChevron: true)
                     }
                     .buttonStyle(.plain)
+                    .id(rig.audioBlocker != nil)
                     .accessibilityIdentifier("amp-menu")
                 } else {
                     ampTitle(amp.name, showsChevron: false)

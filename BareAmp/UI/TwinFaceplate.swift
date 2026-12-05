@@ -17,14 +17,13 @@ struct TwinFaceplate: View {
                     }
                 case let .custom(makePanel):
                     VStack {
-                        AudioInputStatusView(rig: rig).padding(.horizontal, 20)
                         makePanel(AmpPanelBindings(
                             parameter: { address in
                                 guard let value = rig.ampParameter(at: address) else { return nil }
                                 return Binding(
                                     get: { rig.ampParameter(at: address) ?? value },
                                     set: {
-                                        if rig.selectedAmp?.id == amp.id {
+                                        if rig.audioBlocker == nil, rig.selectedAmp?.id == amp.id {
                                             rig.setAmpParameter(address, to: $0)
                                         }
                                     }
@@ -82,16 +81,12 @@ struct TwinFaceplate: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            AudioInputStatusView(rig: rig)
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
         }
         .frame(width: width, height: height)
     }
 
     private func standardGrid(_ groups: [AmpControlGroup]) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            AudioInputStatusView(rig: rig)
             ForEach(groups.indices, id: \.self) { index in
                 let group = groups[index]
                 let switches = group.controls.filter { rig.selectedAmp?.parameter(at: $0.address)?.control == .toggle }
@@ -144,6 +139,7 @@ private struct FaceplateControl: View {
                 let binding = Binding(
                     get: { enabled },
                     set: { value in
+                        guard rig.audioBlocker == nil else { return }
                         rig.setAmpParameter(address, to: .toggle(value))
                         rig.finishParameterEdit()
                     }
@@ -178,7 +174,9 @@ private struct FaceplateControl: View {
                                 if case let .number(value)? = rig.ampParameter(at: address) { return value }
                                 return number
                             },
-                            set: { rig.setAmpParameter(address, to: .number($0)) }
+                            set: { value in
+                                if rig.audioBlocker == nil { rig.setAmpParameter(address, to: .number(value)) }
+                            }
                         ),
                         formatted: { definition.displayText(for: .number($0)) ?? "" },
                         finishEdit: rig.finishParameterEdit,

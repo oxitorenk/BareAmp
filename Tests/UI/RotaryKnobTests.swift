@@ -66,6 +66,7 @@ final class RotaryKnobTests: XCTestCase {
     private func launch() -> XCUIApplication {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
+        app.launchEnvironment["BAREAMP_TOP_STRIP_FIXTURE"] = "activeSingle"
         app.launchEnvironment["BAREAMP_UI_TEST_SETTINGS_SUITE"] = "RotaryKnobTests.\(UUID())"
         app.launch()
         return app

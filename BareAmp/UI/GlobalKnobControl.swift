@@ -34,7 +34,9 @@ struct GlobalKnobControl: View {
                 ),
                 value: Binding(
                     get: { gatePosition(rig.globals.gate, off: off) },
-                    set: { rig.setGlobal(.gate($0 == off ? .off : .thresholdDB($0))) }
+                    set: { value in
+                        if rig.audioBlocker == nil { rig.setGlobal(.gate(value == off ? .off : .thresholdDB(value))) }
+                    }
                 ),
                 formatted: { $0 == off ? "Off" : spec.displayText(for: .number($0)) ?? "" },
                 finishEdit: rig.finishParameterEdit, stripScale: scale
@@ -58,7 +60,12 @@ struct GlobalKnobControl: View {
             RotaryKnob(
                 title: title,
                 scale: RotaryScale(range: range, step: step, defaultValue: defaultValue),
-                value: Binding(get: { rig.globals[keyPath: keyPath] }, set: { rig.setGlobal(command($0)) }),
+                value: Binding(
+                    get: { rig.globals[keyPath: keyPath] },
+                    set: { value in
+                        if rig.audioBlocker == nil { rig.setGlobal(command(value)) }
+                    }
+                ),
                 formatted: { spec.displayText(for: .number($0)) ?? "" },
                 finishEdit: rig.finishParameterEdit, stripScale: scale
             )

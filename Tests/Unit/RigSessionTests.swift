@@ -300,9 +300,33 @@ final class RigSessionTests: XCTestCase {
         for state: AudioHostState in [.resumeRequired, .failed("Session busy", retryable: true)] {
             host.emit(state)
             rig.retryAudio()
+            rig.retryAudio()
+            XCTAssertEqual(rig.audioBlocker, .preparing)
         }
         XCTAssertEqual(host.retries, 2)
         XCTAssertEqual(host.starts.count, 1)
+    }
+
+    func testBlockedRigOnlyAllowsAnExplicitModelReplacementAndKeepsFailureOnError() async throws {
+        let catalog = try AmpCatalog(amps: [.twin, amp("second")])
+        let (rig, host, _) = try makeRig(catalog: catalog)
+        rig.start()
+        host.emit(.modelUnavailable("Twin needs its model."))
+        await rig.selectAmp("second")
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
+
+        host.prepareAmp = { _ in throw TestFailure.modelUnavailable }
+        await rig.selectAmp("second", fromBlocker: true)
+        XCTAssertEqual(rig.audioBlocker, .model("Twin needs its model."))
+        XCTAssertNotNil(rig.ampSwitchError)
+        XCTAssertEqual(rig.selectedAmp?.id, AmpDefinition.twinID)
+
+        host.emit(.waitingForUSB)
+        XCTAssertEqual(rig.audioBlocker, .connection)
+        XCTAssertNil(rig.ampSwitchError)
+        host.emit(.active(route("interface-a", channel: 1)))
+        XCTAssertNil(rig.audioBlocker)
+        XCTAssertNil(rig.ampSwitchError)
     }
 
     func testSoundTaperAndIndependentGateSettings() throws {
