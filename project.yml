@@ -30,6 +30,8 @@ targets:
       - path: BareAmp/Assets
         type: folder
         buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
       - path: ThirdPartyNotices
         type: folder
         buildPhase: resources
