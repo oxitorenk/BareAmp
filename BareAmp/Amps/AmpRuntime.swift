@@ -1,12 +1,15 @@
 import AVFoundation
 
 enum AmpRuntimeError: LocalizedError {
+    case missingTwinModel
     case missingModel(String)
     case invalidCabinet(String)
     case unsupportedRig
 
     var errorDescription: String? {
         switch self {
+        case .missingTwinModel:
+            return "’65 Twin Reverb model unavailable. Add LocalAssets/Twin/twin-clean.nam on your Mac and rebuild the app."
         case let .missingModel(name): return "\(name) model unavailable."
         case let .invalidCabinet(path): return "Cabinet impulse unavailable: \(path)."
         case .unsupportedRig: return "The rig needs one NAM block and an ordered set of effects."
@@ -48,6 +51,9 @@ struct AmpRuntime {
             throw AmpRuntimeError.unsupportedRig
         }
         guard let model = resolveModel(definition, file) else {
+            if definition.id == AmpDefinition.twinID {
+                throw AmpRuntimeError.missingTwinModel
+            }
             throw AmpRuntimeError.missingModel(definition.name)
         }
 

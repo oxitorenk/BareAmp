@@ -1,6 +1,6 @@
 name: BareAmp
 options:
-  preGenCommand: python3 scripts/prepare-nam.py
+  preGenCommand: mkdir -p LocalAssets/Twin && python3 scripts/prepare-nam.py
   deploymentTarget:
     iOS: "17.0"
 configs:

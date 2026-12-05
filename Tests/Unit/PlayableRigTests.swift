@@ -198,6 +198,21 @@ final class PlayableRigTests: XCTestCase {
         XCTAssertTrue(delayed[8..<690].allSatisfy { abs($0) < 1e-6 })
     }
 
+    func testMissingTwinModelExplainsLocalSetupAndRejectsRuntimePreparation() async throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        do {
+            _ = try await AmpRuntime.prepare(
+                definition: .twin, values: [:], inputFormat: format, outputFormat: format,
+                resolveModel: { _, _ in nil }
+            )
+            XCTFail("Preparing Twin without its capture should fail")
+        } catch AmpRuntimeError.missingTwinModel {
+            let message = AmpRuntimeError.missingTwinModel.localizedDescription
+            XCTAssertTrue(message.contains("LocalAssets/Twin/twin-clean.nam"))
+            XCTAssertTrue(message.contains("rebuild"))
+        }
+    }
+
     func testMissingCabinetFailsRuntimePreparation() async throws {
         let model = try XCTUnwrap(Bundle(for: Self.self).url(
             forResource: "test-only-linear-identity", withExtension: "nam"
