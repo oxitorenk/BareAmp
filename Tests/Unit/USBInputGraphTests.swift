@@ -228,13 +228,13 @@ final class USBInputGraphTests: XCTestCase {
         let model = try XCTUnwrap(Bundle(for: Self.self).url(
             forResource: "test-only-linear-identity", withExtension: "nam"
         ))
-        let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 48_000))
+        let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 72_000))
         input.frameLength = input.frameCapacity
         let channels = try XCTUnwrap(input.floatChannelData)
         for index in 0..<Int(input.frameLength) {
             let time = Double(index) / rate
             channels[0][index] = 0.20 * Float(sin(2 * .pi * 82.406889 * time))
-            channels[1][index] = 0.035 * Float(sin(2 * .pi * 110 * time))
+            channels[1][index] = time < 0.58 ? 0.035 * Float(sin(2 * .pi * 110 * time)) : 0
         }
 
         let amp = AmpDefinition.twin
@@ -297,6 +297,23 @@ final class USBInputGraphTests: XCTestCase {
         var restored: Float = 0
         for _ in 0..<12 { restored = max(restored, try peaks().max() ?? 0) }
         XCTAssertGreaterThan(restored, 0.0001)
+
+        try graph.prepare(channel: 1)
+        graph.setTuner(open: true, muted: false)
+        for _ in 0..<27 {
+            _ = try peaks()
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        XCTAssertEqual(graph.tunerReading?.midi, 40)
+
+        graph.setTuner(open: false, muted: false)
+        try graph.prepare(channel: 2)
+        graph.setTuner(open: true, muted: false)
+        for _ in 0..<32 {
+            _ = try peaks()
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        XCTAssertNil(graph.tunerReading)
     }
 
     private func checkChannel(
