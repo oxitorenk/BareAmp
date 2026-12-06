@@ -77,7 +77,7 @@ private struct RigRootView: View {
             if let blocker = rig.audioBlocker {
                 AudioInputStatusView(
                     blocker: blocker,
-                    alternatives: rig.catalog.amps.filter { $0.id != rig.selectedAmp?.id },
+                    alternatives: availableAlternatives,
                     pendingAmpID: rig.pendingAmpID,
                     switchError: rig.ampSwitchError,
                     retry: rig.retryAudio,
@@ -161,13 +161,25 @@ private struct RigRootView: View {
     }
     #endif
 
+    private var availableAlternatives: [AmpDefinition] {
+        rig.catalog.amps.filter { amp in
+            guard amp.id != rig.selectedAmp?.id,
+                  let model = amp.blocks.first(where: { $0.kind == .nam })?.assetPath else { return false }
+            #if DEBUG
+            if TopStripFixture.current == .missingModel { return true }
+            #endif
+            return AmpModelResource.url(for: amp, path: model) != nil
+        }
+    }
+
     private var rigView: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let top = TopStrip(rig: rig, width: width, inputFocused: $inputFocused, tunerFocused: $tunerFocused)
             let scale = width / 1194
             let framed = rig.selectedAmp?.id == AmpDefinition.twinID
-            let grille = 137 * scale
+            let fillsCabinet = rig.selectedAmp?.fillsCabinet == true
+            let grille = fillsCabinet ? 0 : 137 * scale
             let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
             let face = max(300, geometry.size.height - top.height - grille - footer)
             ScrollView {
@@ -186,11 +198,13 @@ private struct RigRootView: View {
                                         .accessibilityIdentifier("amp-switch-error")
                                 }
                             }
-                        SilverGrille(scale: max(0.55, scale))
-                            .frame(height: grille + (framed ? 40 * scale : 0))
+                        if !fillsCabinet {
+                            SilverGrille(scale: max(0.55, scale))
+                                .frame(height: grille + (framed ? 40 * scale : 0))
+                        }
                     }
                     .overlay {
-                        if framed { TwinCabinetFrame(seam: face - 40 * scale, scale: scale) }
+                        if framed { CabinetFrame(seam: face - 40 * scale, scale: scale) }
                     }
                     Color(rgb: 0x23251f).frame(height: footer)
                 }

@@ -2,7 +2,7 @@ import AVFoundation
 
 enum AmpRuntimeError: LocalizedError {
     case missingTwinModel
-    case missingModel(String)
+    case missingModel(String, localPath: String? = nil)
     case invalidCabinet(String)
     case unsupportedRig
 
@@ -10,7 +10,9 @@ enum AmpRuntimeError: LocalizedError {
         switch self {
         case .missingTwinModel:
             return "’65 Twin Reverb model unavailable. Add LocalAssets/Twin/twin-clean.nam on your Mac and rebuild the app."
-        case let .missingModel(name): return "\(name) model unavailable."
+        case let .missingModel(name, localPath):
+            if let localPath { return "\(name) model unavailable. Add \(localPath) on your Mac and rebuild the app." }
+            return "\(name) model unavailable."
         case let .invalidCabinet(path): return "Cabinet impulse unavailable: \(path)."
         case .unsupportedRig: return "The rig needs one NAM block and an ordered set of effects."
         }
@@ -54,7 +56,7 @@ struct AmpRuntime {
             if definition.id == AmpDefinition.twinID {
                 throw AmpRuntimeError.missingTwinModel
             }
-            throw AmpRuntimeError.missingModel(definition.name)
+            throw AmpRuntimeError.missingModel(definition.name, localPath: definition.localModelPath)
         }
 
         let cabinet: CabinetRenderNode?

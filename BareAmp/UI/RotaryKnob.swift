@@ -8,6 +8,7 @@ struct RotaryKnob: View {
     let finishEdit: () -> Void
     var stripScale: CGFloat? = nil
     var faceplateScale: CGFloat? = nil
+    var fluted = false
 
     @Environment(\.isEnabled) private var isEnabled
     @GestureState private var dragging = false
@@ -110,20 +111,37 @@ struct RotaryKnob: View {
                                 lineWidth: major ? 2 : 1.2)
             }
 
-            graphics.fill(circle(49, y: 3), with: .color(Color(rgb: 0x10110f)))
-            graphics.fill(circle(49), with: .linearGradient(
-                Gradient(stops: [.init(color: Color(rgb: 0x939385), location: 0),
-                                 .init(color: Color(rgb: 0x515348), location: 0.46),
-                                 .init(color: Color(rgb: 0x252720), location: 1)]),
-                startPoint: CGPoint(x: -49, y: -49), endPoint: CGPoint(x: 10, y: 49)
-            ))
-            graphics.fill(circle(46.6), with: .linearGradient(
-                Gradient(stops: [.init(color: Color(rgb: 0x56574e), location: 0),
-                                 .init(color: Color(rgb: 0x343630), location: 0.47),
-                                 .init(color: Color(rgb: 0x22241f), location: 1)]),
-                startPoint: CGPoint(x: -33, y: -47), endPoint: CGPoint(x: 28, y: 47)
-            ))
-            graphics.stroke(circle(43), with: .color(Color(rgb: 0x818072).opacity(0.26)), lineWidth: 1)
+            if fluted {
+                graphics.fill(circle(54, y: 3), with: .color(.black))
+                graphics.fill(circle(53), with: .linearGradient(
+                    Gradient(colors: [Color(rgb: 0x535456), Color(rgb: 0x111214)]),
+                    startPoint: CGPoint(x: 0, y: -53), endPoint: CGPoint(x: 0, y: 53)
+                ))
+                for groove in 0..<56 {
+                    graphics.stroke(line(angle: Double(groove) * 360 / 56, from: 39, to: 52),
+                                    with: .color(.black.opacity(0.65)), lineWidth: 2.2)
+                }
+                graphics.fill(circle(40), with: .linearGradient(
+                    Gradient(colors: [Color(rgb: 0x38393c), Color(rgb: 0x101113)]),
+                    startPoint: CGPoint(x: -20, y: -40), endPoint: CGPoint(x: 20, y: 40)
+                ))
+                graphics.stroke(circle(40), with: .color(.white.opacity(0.14)), lineWidth: 1)
+            } else {
+                graphics.fill(circle(49, y: 3), with: .color(Color(rgb: 0x10110f)))
+                graphics.fill(circle(49), with: .linearGradient(
+                    Gradient(stops: [.init(color: Color(rgb: 0x939385), location: 0),
+                                     .init(color: Color(rgb: 0x515348), location: 0.46),
+                                     .init(color: Color(rgb: 0x252720), location: 1)]),
+                    startPoint: CGPoint(x: -49, y: -49), endPoint: CGPoint(x: 10, y: 49)
+                ))
+                graphics.fill(circle(46.6), with: .linearGradient(
+                    Gradient(stops: [.init(color: Color(rgb: 0x56574e), location: 0),
+                                     .init(color: Color(rgb: 0x343630), location: 0.47),
+                                     .init(color: Color(rgb: 0x22241f), location: 1)]),
+                    startPoint: CGPoint(x: -33, y: -47), endPoint: CGPoint(x: 28, y: 47)
+                ))
+                graphics.stroke(circle(43), with: .color(Color(rgb: 0x818072).opacity(0.26)), lineWidth: 1)
+            }
             let pointer = line(angle: -135 + 270 * scale.fraction(at: value), from: 24.5, to: 45)
             graphics.stroke(pointer, with: .color(Color(rgb: 0xf4efda)),
                             style: StrokeStyle(lineWidth: 4.5, lineCap: .round))

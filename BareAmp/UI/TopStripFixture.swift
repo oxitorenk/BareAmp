@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 enum TopStripFixture: String {
     case controls, failure, snapshot, oneInput, denied, interrupted, paused, missingModel
-    case tuner
+    case tuner, lead
     case activeSingle, waiting, transitions, retryFailure, missingSingle, failedCatalog, emptyCatalog
 
     static var current: Self? {
@@ -14,6 +14,7 @@ enum TopStripFixture: String {
 
     func catalog() throws -> AmpCatalog {
         switch self {
+        case .lead: return try AmpCatalog.production()
         case .activeSingle, .waiting, .missingSingle: return try AmpCatalog(amps: [.twin])
         case .failedCatalog: throw AmpCatalogError.duplicateAmpID(AmpDefinition.twinID)
         case .emptyCatalog: return try AmpCatalog(amps: [])
