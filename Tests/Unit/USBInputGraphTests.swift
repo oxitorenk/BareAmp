@@ -220,6 +220,85 @@ final class USBInputGraphTests: XCTestCase {
         XCTAssertEqual(gate.peakDecibels, -60, accuracy: 0.01)
     }
 
+    func testTunerReadsOnlySelectedInputAheadOfGateAndMuteSilencesStereoTail() async throws {
+        let rate = 48_000.0
+        let frames: AVAudioFrameCount = 480
+        let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
+        let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+        let model = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "test-only-linear-identity", withExtension: "nam"
+        ))
+        let input = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 48_000))
+        input.frameLength = input.frameCapacity
+        let channels = try XCTUnwrap(input.floatChannelData)
+        for index in 0..<Int(input.frameLength) {
+            let time = Double(index) / rate
+            channels[0][index] = 0.20 * Float(sin(2 * .pi * 82.406889 * time))
+            channels[1][index] = 0.035 * Float(sin(2 * .pi * 110 * time))
+        }
+
+        let amp = AmpDefinition.twin
+        let values: [ParameterAddress: ParameterValue] = [
+            .init(blockID: "ts9", parameterID: .enabled): .toggle(true),
+            .init(blockID: "spring", parameterID: .mix): .number(6),
+        ]
+        let runtime = try await AmpRuntime.prepare(
+            definition: amp, values: values, inputFormat: mono, outputFormat: mono,
+            resolveModel: { _, _ in model }
+        )
+        let graph = try await USBInputGraph(inputFormat: stereo, outputSampleRate: rate, runtime: runtime)
+        let engine = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        try engine.enableManualRenderingMode(.offline, format: stereo, maximumFrameCount: frames)
+        graph.connect(in: engine, source: player)
+        engine.prepare()
+        try graph.prepare(channel: 2)
+        try engine.start()
+        defer {
+            graph.setTuner(open: false, muted: false)
+            engine.stop()
+        }
+        schedule(input, on: player)
+        player.play(at: AVAudioTime(sampleTime: 0, atRate: rate))
+        let output = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: frames))
+        func peaks() throws -> [Float] {
+            XCTAssertEqual(try engine.renderOffline(frames, to: output), .success)
+            let samples = try XCTUnwrap(output.floatChannelData)
+            return (0..<2).map { channel in
+                UnsafeBufferPointer(start: samples[channel], count: Int(output.frameLength)).map(abs).max() ?? 0
+            }
+        }
+
+        graph.setTuner(open: true, muted: false)
+        var audible: Float = 0
+        for _ in 0..<27 {
+            audible = max(audible, try peaks().max() ?? 0)
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        XCTAssertGreaterThan(audible, 0.0001)
+        XCTAssertEqual(graph.tunerReading?.midi, 45)
+
+        var globals = GlobalSettings()
+        globals.apply(.gate(.thresholdDB(-20)))
+        graph.apply(globals)
+        graph.setTuner(open: true, muted: true)
+        _ = try peaks()
+        for _ in 0..<18 {
+            XCTAssertEqual(try peaks(), [0, 0])
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        XCTAssertEqual(graph.tunerReading?.midi, 45)
+
+        globals.apply(.gate(.off))
+        graph.apply(globals)
+        graph.setTuner(open: false, muted: false)
+        XCTAssertNil(graph.tunerReading)
+        var restored: Float = 0
+        for _ in 0..<12 { restored = max(restored, try peaks().max() ?? 0) }
+        XCTAssertGreaterThan(restored, 0.0001)
+    }
+
     private func checkChannel(
         _ channel: Int,
         sampleRate: Double,

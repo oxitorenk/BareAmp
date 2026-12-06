@@ -32,7 +32,11 @@ private struct RigRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AccessibilityFocusState(for: .voiceOver) private var inputFocused: Bool
+    @AccessibilityFocusState(for: .voiceOver) private var tunerFocused: Bool
     @State private var hadBlocker = false
+    @State private var hadTuner = false
+
+    private var locksRig: Bool { rig.audioBlocker != nil || rig.tunerOpen }
 
     @MainActor
     init(catalog: AmpCatalog) {
@@ -59,16 +63,18 @@ private struct RigRootView: View {
     var body: some View {
         ZStack {
             rigView
-                .blur(radius: rig.audioBlocker != nil && !reduceTransparency ? 8 : 0)
-                .disabled(rig.audioBlocker != nil)
-                .allowsHitTesting(rig.audioBlocker == nil)
-                .accessibilityHidden(rig.audioBlocker != nil)
+                .blur(radius: locksRig && !reduceTransparency ? 8 : 0)
+                .disabled(locksRig)
+                .allowsHitTesting(!locksRig)
+                .accessibilityHidden(locksRig)
 
-            if let blocker = rig.audioBlocker {
+            if locksRig {
                 Color.black.opacity(reduceTransparency ? 1 : 0.45)
                     .ignoresSafeArea()
                     .onTapGesture {}
                     .accessibilityHidden(true)
+            }
+            if let blocker = rig.audioBlocker {
                 AudioInputStatusView(
                     blocker: blocker,
                     alternatives: rig.catalog.amps.filter { $0.id != rig.selectedAmp?.id },
@@ -77,6 +83,18 @@ private struct RigRootView: View {
                     retry: rig.retryAudio,
                     selectAmp: { id in Task { await rig.selectAmp(id, fromBlocker: true) } }
                 )
+            } else if rig.tunerOpen {
+                TunerPanel(rig: rig)
+            }
+        }
+        .task(id: rig.tunerOpen) {
+            if rig.tunerOpen {
+                hadTuner = true
+                tunerFocused = false
+            } else if hadTuner {
+                hadTuner = false
+                await Task.yield()
+                if !Task.isCancelled, rig.audioBlocker == nil { tunerFocused = true }
             }
         }
         .task(id: rig.audioBlocker != nil) {
@@ -93,10 +111,18 @@ private struct RigRootView: View {
         #if DEBUG
         .overlay(alignment: .topTrailing) {
             if TopStripFixture.current?.allowsRouteEvents == true {
-                Button("Next test route") {
-                    NotificationCenter.default.post(name: TopStripFixture.routeEvent, object: nil)
+                VStack {
+                    Button("Next test route") {
+                        NotificationCenter.default.post(name: TopStripFixture.routeEvent, object: nil)
+                    }
+                    .accessibilityIdentifier("fixture-next-route")
+                    if TopStripFixture.current == .tuner {
+                        Button("Next test reading") {
+                            NotificationCenter.default.post(name: TopStripFixture.tunerEvent, object: nil)
+                        }
+                        .accessibilityIdentifier("fixture-next-reading")
+                    }
                 }
-                .accessibilityIdentifier("fixture-next-route")
                 .padding(8)
             }
         }
@@ -125,7 +151,7 @@ private struct RigRootView: View {
     private var rigView: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            let top = TopStrip(rig: rig, width: width, inputFocused: $inputFocused)
+            let top = TopStrip(rig: rig, width: width, inputFocused: $inputFocused, tunerFocused: $tunerFocused)
             let scale = width / 1194
             let grille = 137 * scale
             let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)

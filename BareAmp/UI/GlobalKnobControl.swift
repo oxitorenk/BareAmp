@@ -35,7 +35,7 @@ struct GlobalKnobControl: View {
                 value: Binding(
                     get: { gatePosition(rig.globals.gate, off: off) },
                     set: { value in
-                        if rig.audioBlocker == nil { rig.setGlobal(.gate(value == off ? .off : .thresholdDB(value))) }
+                        if rig.audioBlocker == nil && !rig.tunerOpen { rig.setGlobal(.gate(value == off ? .off : .thresholdDB(value))) }
                     }
                 ),
                 formatted: { $0 == off ? "Off" : spec.displayText(for: .number($0)) ?? "" },
@@ -63,7 +63,7 @@ struct GlobalKnobControl: View {
                 value: Binding(
                     get: { rig.globals[keyPath: keyPath] },
                     set: { value in
-                        if rig.audioBlocker == nil { rig.setGlobal(command(value)) }
+                        if rig.audioBlocker == nil && !rig.tunerOpen { rig.setGlobal(command(value)) }
                     }
                 ),
                 formatted: { spec.displayText(for: .number($0)) ?? "" },
