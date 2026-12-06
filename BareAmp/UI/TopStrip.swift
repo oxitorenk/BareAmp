@@ -51,10 +51,16 @@ struct TopStrip: View {
                 TuningFork().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     .frame(width: 13, height: 17)
                     .accessibilityHidden(true)
-                Text("Tuner").font(.system(size: 15 * scale, weight: .semibold))
+                Text("Tuner").font(.system(size: 13 * scale, weight: .medium))
             }
-            .foregroundStyle(Color(rgb: 0xd8d4c0))
-            .padding(.horizontal, 10)
+            .foregroundStyle(Color(rgb: 0xf1efe3))
+            .padding(.horizontal, 14 * scale)
+            .frame(minWidth: 78 * scale, minHeight: 30 * scale)
+            .background(Color(rgb: 0x41443a), in: RoundedRectangle(cornerRadius: 6 * scale))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6 * scale)
+                    .strokeBorder(Color(rgb: 0x626458))
+            }
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -218,8 +224,8 @@ struct TopStrip: View {
 
 private struct TuningFork: Shape {
     func path(in rect: CGRect) -> Path {
-        let left = rect.width * 0.2
-        let right = rect.width * 0.8
+        let left = rect.width * 0.17
+        let right = rect.width * 0.83
         let middle = rect.midX
         let bend = rect.height * 0.44
         var path = Path()
@@ -231,7 +237,8 @@ private struct TuningFork: Shape {
                           control: CGPoint(x: right, y: rect.height * 0.63))
         path.addLine(to: CGPoint(x: right, y: 1))
         path.move(to: CGPoint(x: middle, y: rect.height * 0.63))
-        path.addLine(to: CGPoint(x: middle, y: rect.height - 1))
+        path.addLine(to: CGPoint(x: middle, y: rect.height - 3.5))
+        path.addEllipse(in: CGRect(x: middle - 1.2, y: rect.height - 3.5, width: 2.4, height: 2.4))
         return path
     }
 }
