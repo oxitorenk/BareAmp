@@ -15,6 +15,8 @@ final class TunerTests: XCTestCase {
         let nextAmp = app.buttons["amp-right"]
         let output = app.descendants(matching: .any)["knob-output"].firstMatch
         XCTAssertEqual(open.frame.midY, amp.frame.midY, accuracy: 2)
+        XCTAssertEqual(open.frame.height, amp.frame.height, accuracy: 2)
+        XCTAssertEqual(open.frame.width / app.frame.width, 128.0 / 1194, accuracy: 0.01)
         XCTAssertGreaterThan(open.frame.minX, nextAmp.frame.maxX)
         XCTAssertLessThan(open.frame.maxX, output.frame.minX)
         capture("Tuner button")

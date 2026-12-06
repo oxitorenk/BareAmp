@@ -6,8 +6,9 @@ struct TopStrip: View {
     let inputFocused: AccessibilityFocusState<Bool>.Binding
     let tunerFocused: AccessibilityFocusState<Bool>.Binding
 
-    private var compact: Bool { width < 760 }
+    private var compact: Bool { width < 900 }
     private var scale: CGFloat { min(1.15, max(0.75, width / 1194)) }
+    private var selectorHeight: CGFloat { max(44, 58.5 * scale) }
     var height: CGFloat { compact ? 251 : max(170, 188 * scale) }
 
     var body: some View {
@@ -25,7 +26,7 @@ struct TopStrip: View {
             heading("Gate").position(x: gateX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .gate, scale: scale).position(x: gateX, y: knobY)
             ampSelector.position(x: width / 2, y: ampSelectorY)
-            tunerButton.position(x: compact ? width / 2 : width * 0.78, y: compact ? 81 : ampSelectorY)
+            tunerButton.position(x: compact ? width / 2 : width * 0.78, y: compact ? 91 : ampSelectorY)
             heading("Output").position(x: outputX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .output, scale: scale).position(x: outputX, y: knobY)
 
@@ -50,19 +51,18 @@ struct TopStrip: View {
         Button(action: rig.openTuner) {
             HStack(spacing: 6) {
                 TuningFork().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                    .frame(width: 13, height: 17)
+                    .frame(width: 16 * scale, height: 22 * scale)
                     .accessibilityHidden(true)
-                Text("Tuner").font(.system(size: 13 * scale, weight: .medium))
+                Text("Tuner").font(.system(size: 18 * scale, weight: .medium))
             }
             .foregroundStyle(Color(rgb: 0xf1efe3))
             .padding(.horizontal, 14 * scale)
-            .frame(minWidth: 78 * scale, minHeight: 30 * scale)
-            .background(Color(rgb: 0x41443a), in: RoundedRectangle(cornerRadius: 6 * scale))
+            .frame(width: 128 * scale, height: selectorHeight)
+            .background(Color(rgb: 0x41443a), in: RoundedRectangle(cornerRadius: 9 * scale))
             .overlay {
-                RoundedRectangle(cornerRadius: 6 * scale)
+                RoundedRectangle(cornerRadius: 9 * scale)
                     .strokeBorder(Color(rgb: 0x626458))
             }
-            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,7 +152,7 @@ struct TopStrip: View {
             .lineLimit(1)
             .minimumScaleFactor(0.55)
             .padding(.horizontal, showsChevron ? 27 * scale : 10 * scale)
-            .frame(width: min(365 * scale, width * (compact ? 0.64 : 0.33)), height: max(44, 58.5 * scale))
+            .frame(width: min(365 * scale, width * (compact ? 0.64 : 0.33)), height: selectorHeight)
             .background(Color(rgb: 0x41443d), in: RoundedRectangle(cornerRadius: 10 * scale))
             .overlay {
                 RoundedRectangle(cornerRadius: 10 * scale).strokeBorder(Color(rgb: 0x777a6d))
