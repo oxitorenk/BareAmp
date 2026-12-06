@@ -9,6 +9,7 @@ struct RotaryKnob: View {
     var stripScale: CGFloat? = nil
     var faceplateScale: CGFloat? = nil
     var fluted = false
+    var silverRim = false
 
     @Environment(\.isEnabled) private var isEnabled
     @GestureState private var dragging = false
@@ -125,6 +126,7 @@ struct RotaryKnob: View {
                     Gradient(colors: [Color(rgb: 0x38393c), Color(rgb: 0x101113)]),
                     startPoint: CGPoint(x: -20, y: -40), endPoint: CGPoint(x: 20, y: 40)
                 ))
+                if silverRim { graphics.stroke(circle(53), with: .color(Color(rgb: 0x92918a)), lineWidth: 1.4) }
                 graphics.stroke(circle(40), with: .color(.white.opacity(0.14)), lineWidth: 1)
             } else {
                 graphics.fill(circle(49, y: 3), with: .color(Color(rgb: 0x10110f)))

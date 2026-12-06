@@ -168,6 +168,42 @@ final class PlayableRigTests: XCTestCase {
         print("Twin neutral max error: \(neutralError), Output scaling max error: \(outputError), Level RMS-matched difference: \(rmsShapeDifference)")
     }
 
+    func testPrivateSVTNeutralMatchesNAMAndControlsProcessItsStereoOutput() async throws {
+        let svt = SVTClassic.definition
+        guard let model = AmpModelResource.url(for: svt, path: "svt-sm75.nam") else {
+            throw XCTSkip("Run with the private Debug capture to exercise SVT.")
+        }
+        let nam = try XCTUnwrap(svt.blocks.first)
+        let direct = AmpDefinition(id: "nam-reference", name: "NAM reference", blocks: [nam], panel: .standard([]))
+        let rate = 48_000.0
+        let reference = try await render(definition: direct, values: [:], at: rate, channel: 1, model: model).left
+        let neutral = try await render(definition: svt, values: [:], at: rate, channel: 1, model: model)
+        XCTAssertGreaterThan(reference.map(abs).max() ?? 0, 0.001)
+        for samples in [neutral.left, neutral.right] {
+            XCTAssertEqual(samples.count, reference.count)
+            XCTAssertLessThanOrEqual(zip(samples, reference).map { abs($0 - $1) }.max() ?? 1, 1e-6)
+        }
+
+        let volume = ParameterAddress(blockID: "volume", parameterID: .volume)
+        let muted = try await render(definition: svt, values: [volume: .number(0)], at: rate, channel: 1, model: model)
+        XCTAssertTrue(muted.left.allSatisfy { $0 == 0 })
+        XCTAssertTrue(muted.right.allSatisfy { $0 == 0 })
+
+        for (band, frequency) in [(ParameterID.bass, 60.0), (.mid, 800), (.treble, 7000)] {
+            let address = ParameterAddress(blockID: "eq", parameterID: band)
+            let input = (0..<8192).map { Float(0.3 * sin(2 * .pi * frequency * Double($0) / rate)) }
+            var levels: [Double] = []
+            for gain: Double in [-6, 0, 6] {
+                let rendered = try await render(definition: svt, values: [address: .number(gain)], at: rate,
+                                                channel: 1, model: model, frames: 8192, instrument: input)
+                levels.append(magnitude(rendered.left.suffix(4096), frequency: frequency, rate: rate))
+            }
+            XCTAssertGreaterThan(levels[1], 0.000_01, "\(band)")
+            XCTAssertLessThan(levels[0], levels[1] * 0.8, "\(band)")
+            XCTAssertGreaterThan(levels[2], levels[1] * 1.25, "\(band)")
+        }
+    }
+
     func testPrivate5150NeutralMatchesDirectNAMInBothChannels() async throws {
         let lead = Lead5150.definition
         guard let model = AmpModelResource.url(for: lead, path: "5150-mxr-mesa-sm58.nam") else {

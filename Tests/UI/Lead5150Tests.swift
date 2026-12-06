@@ -32,7 +32,7 @@ final class Lead5150Tests: XCTestCase {
         XCTAssertNotEqual(mix.value as? String, "0.0")
         center.doubleTap()
         XCTAssertEqual(mix.value as? String, "0.0")
-        app.buttons["amp-right"].tap()
+        app.buttons["amp-left"].tap()
         XCTAssertTrue(selector.wait(for: \.label, toEqual: "’65 Twin Reverb", timeout: 5))
     }
 

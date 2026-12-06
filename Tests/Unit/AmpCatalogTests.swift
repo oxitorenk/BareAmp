@@ -28,11 +28,15 @@ final class AmpCatalogTests: XCTestCase {
         let catalog = try AmpCatalog.production()
         let twin = try XCTUnwrap(catalog.amp(id: AmpDefinition.twinID))
         let lead = try XCTUnwrap(catalog.amp(id: Lead5150.id))
+        let svt = try XCTUnwrap(catalog.amp(id: SVTClassic.id))
+        XCTAssertEqual(svt.blocks.map(\.kind), [.nam, .threeBandEQ, .ampVolume])
+        XCTAssertTrue(svt.fillsCabinet)
+        XCTAssertEqual(catalog.neighbor(of: svt.id, direction: .next)?.id, twin.id)
         XCTAssertTrue(lead.fillsCabinet)
         XCTAssertEqual(lead.blocks.map(\.kind), [.nam, .threeBandEQ, .spring, .ampVolume])
         XCTAssertEqual(lead.blocks.first { $0.kind == .spring }?.initialValues[.mix], .number(0))
-        XCTAssertEqual(catalog.neighbor(of: lead.id, direction: .next)?.id, twin.id)
-        XCTAssertEqual(catalog.amps.map(\.id), [AmpDefinition.twinID, Lead5150.id])
+        XCTAssertEqual(catalog.neighbor(of: lead.id, direction: .next)?.id, SVTClassic.id)
+        XCTAssertEqual(catalog.amps.map(\.id), [AmpDefinition.twinID, Lead5150.id, SVTClassic.id])
         XCTAssertEqual(twin.blocks.map(\.kind), [.ts9, .nam, .threeBandEQ, .spring, .ampVolume])
         XCTAssertEqual(twin.blocks.first?.initialValues[.enabled], .toggle(false))
 
@@ -55,7 +59,7 @@ final class AmpCatalogTests: XCTestCase {
             AmpControlGroup(label: "Amp", controls: [AmpControl(address: volumeAddress, label: "Volume")])
         ]))
         XCTAssertEqual(try AmpCatalog(amps: [.twin, amp]).amp(id: "example")?.parameter(at: volumeAddress)?.control, .knob)
-        XCTAssertEqual(try AmpCatalog.production().amps.map(\.id), [AmpDefinition.twinID, Lead5150.id])
+        XCTAssertEqual(try AmpCatalog.production().amps.map(\.id), [AmpDefinition.twinID, Lead5150.id, SVTClassic.id])
     }
 
     func testDuplicateAmpIDsAreRejected() {
