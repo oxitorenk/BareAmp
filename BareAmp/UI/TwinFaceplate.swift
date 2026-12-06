@@ -4,6 +4,7 @@ struct TwinFaceplate: View {
     @ObservedObject var rig: RigSession
     let width: CGFloat
     let height: CGFloat
+    let inset: CGFloat
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,15 +56,23 @@ struct TwinFaceplate: View {
 
     private func landscape(_ groups: [AmpControlGroup], slots: [[CGFloat]]) -> some View {
         let scale = min(width / 1194, height / 460)
-        let headingY = height * 110 / 460
-        let knobY = height * 231 / 460
-        let headingX: [CGFloat] = [63, 390, 1010]
+        let headingY = height * 110 / 460 - inset / 2
+        let knobY = height * 231 / 460 - inset / 2
+        let headingX: [CGFloat] = [63, 390]
         return ZStack(alignment: .topLeading) {
             ForEach(groups.indices, id: \.self) { index in
                 let group = groups[index]
-                heading(group.label, scale: scale)
-                    .fixedSize()
-                    .offset(x: headingX[index] * width / 1194, y: headingY - 10 * scale)
+                if index == 2, let mix = slots[index].first {
+                    heading(group.label, scale: scale)
+                        .fixedSize()
+                        .position(x: mix * width / 1194, y: headingY)
+                } else {
+                    let leading = headingX[index] * width / 1194
+                    heading(group.label, scale: scale)
+                        .fixedSize()
+                        .frame(width: width - leading, alignment: .leading)
+                        .position(x: (width + leading) / 2, y: headingY)
+                }
                 ForEach(group.controls.indices, id: \.self) { controlIndex in
                     let control = group.controls[controlIndex]
                     let isSwitch = rig.selectedAmp?.parameter(at: control.address)?.control == .toggle
@@ -77,12 +86,12 @@ struct TwinFaceplate: View {
             ForEach([351.0, 975.0], id: \.self) { x in
                 Rectangle().fill(Color(rgb: 0x616257))
                     .frame(width: 1, height: height * 264 / 460)
-                    .position(x: x * width / 1194, y: height * 233 / 460)
+                    .position(x: x * width / 1194, y: height * 233 / 460 - inset / 2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: height - inset)
     }
 
     private func standardGrid(_ groups: [AmpControlGroup]) -> some View {

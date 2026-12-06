@@ -20,16 +20,29 @@ final class TwinFaceplateTests: XCTestCase {
         }
         XCTAssertEqual(knobs[0].frame.midX / app.frame.width, 120.0 / 1194, accuracy: 0.01)
         XCTAssertEqual(knobs[6].frame.midX / app.frame.width, 1070.0 / 1194, accuracy: 0.01)
-        attachScreenshot("Twin landscape")
+        assertReverbAlignment(in: app)
+        attachScreenshot("Twin landscape left")
     }
 
     func testSupportsBothLandscapeDirectionsAndStaysWideOnPortraitRotation() {
         XCUIDevice.shared.orientation = .landscapeRight
         let app = launchSnapshot()
 
+        assertReverbAlignment(in: app)
+        attachScreenshot("Twin landscape right")
+
         for orientation: UIDeviceOrientation in [.landscapeRight, .portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        }
+    }
+
+    private func assertReverbAlignment(in app: XCUIApplication) {
+        let reverb = app.staticTexts["REVERB"].frame
+        let mix = knob("spring-mix", in: app).frame
+        XCTAssertEqual(reverb.midX, mix.midX, accuracy: 2)
+        for title in ["DRIVE", "AMP"] {
+            XCTAssertEqual(app.staticTexts[title].frame.midY, reverb.midY, accuracy: 2)
         }
     }
 
