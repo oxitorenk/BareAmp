@@ -26,6 +26,18 @@ struct USBAudioRoute: Equatable {
     }
 }
 
+struct USBInputDiscovery {
+    private var probedOutputID: String?
+
+    mutating func shouldActivate(_ route: USBAudioRoute, hasUSBInput: Bool, sessionActive: Bool) -> Bool {
+        let outputID = route.outputID
+        if hasUSBInput || outputID != probedOutputID { probedOutputID = nil }
+        guard !hasUSBInput, !sessionActive, let outputID, probedOutputID == nil else { return false }
+        probedOutputID = outputID
+        return true
+    }
+}
+
 enum USBRecordPermission: Equatable {
     case undetermined, denied, granted
 

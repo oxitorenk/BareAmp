@@ -23,6 +23,7 @@ final class AudioHost: AudioHosting {
     private var lastObservation: RouteObservation?
     private var permissionRequested = false
     private var sessionActive = false
+    private var inputDiscovery = USBInputDiscovery()
     private var interruption: AudioInterruption = .clear
     private var observers: [NSObjectProtocol] = []
 
@@ -121,6 +122,7 @@ final class AudioHost: AudioHosting {
     func retryAudio() {
         guard configuration != nil, state.canRetry, interruption != .inProgress else { return }
         interruption.retryAfterInterruption()
+        inputDiscovery = USBInputDiscovery()
         refreshRoute(force: true)
     }
 
@@ -251,8 +253,16 @@ final class AudioHost: AudioHosting {
                 try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers])
             }
 
+            var hasUSBInput = preferredUSB(for: configuration.input) != nil
+            // A cold session can see the interface's output before exposing its input.
+            // Activate for discovery only; permission and route checks still gate the graph.
+            if inputDiscovery.shouldActivate(currentRoute, hasUSBInput: hasUSBInput, sessionActive: sessionActive) {
+                try activateSessionIfNeeded()
+                hasUSBInput = preferredUSB(for: configuration.input) != nil
+            }
+
             let permissionAction = permission.action(
-                hasUSB: preferredUSB(for: configuration.input) != nil,
+                hasUSB: hasUSBInput,
                 foreground: UIApplication.shared.applicationState == .active, requested: permissionRequested
             )
             switch permissionAction {
@@ -278,12 +288,7 @@ final class AudioHost: AudioHosting {
             case .checkRoute:
                 break
             }
-            if !sessionActive {
-                try? session.setPreferredSampleRate(48_000)
-                try? session.setPreferredIOBufferDuration(128.0 / 48_000)
-                try session.setActive(true)
-                sessionActive = true
-            }
+            try activateSessionIfNeeded()
 
             // Activation can change the ports, including while unplugging a device.
             guard let usb = preferredUSB(for: configuration.input) else {
@@ -368,6 +373,7 @@ final class AudioHost: AudioHosting {
             }
             try install(candidate, replacing: previous, in: context)
             liveContext = context
+            inputDiscovery = USBInputDiscovery()
             state = .active(context.route)
         }
     }
@@ -463,6 +469,14 @@ final class AudioHost: AudioHosting {
             $0.disconnect(from: engine)
         }
         liveContext = nil
+    }
+
+    private func activateSessionIfNeeded() throws {
+        guard !sessionActive else { return }
+        try? session.setPreferredSampleRate(48_000)
+        try? session.setPreferredIOBufferDuration(128.0 / 48_000)
+        try session.setActive(true)
+        sessionActive = true
     }
 
     private func deactivateSession() {

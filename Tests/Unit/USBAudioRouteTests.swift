@@ -34,6 +34,30 @@ final class USBAudioRouteTests: XCTestCase {
         XCTAssertTrue(permits([usb], [usb]))
     }
 
+    func testColdUSBOutputTriggersOneDiscoveryActivationUntilOutputChanges() {
+        var discovery = USBInputDiscovery()
+        let coldUSB = USBAudioRoute(inputs: [], outputs: [usb])
+        let disconnected = USBAudioRoute(inputs: [mic], outputs: [speaker])
+
+        XCTAssertTrue(discovery.shouldActivate(coldUSB, hasUSBInput: false, sessionActive: false))
+        XCTAssertFalse(discovery.shouldActivate(coldUSB, hasUSBInput: false, sessionActive: false))
+        XCTAssertFalse(discovery.shouldActivate(disconnected, hasUSBInput: false, sessionActive: false))
+        XCTAssertTrue(discovery.shouldActivate(coldUSB, hasUSBInput: false, sessionActive: false))
+    }
+
+    func testDiscoverySkipsNonUSBOutputsAndAlreadyKnownInputs() {
+        var discovery = USBInputDiscovery()
+        for outputs in [[], [speaker], [bluetooth], [usb, speaker]] {
+            let route = USBAudioRoute(inputs: [], outputs: outputs)
+            XCTAssertFalse(discovery.shouldActivate(route, hasUSBInput: false, sessionActive: false))
+        }
+
+        let usbOutput = USBAudioRoute(inputs: [], outputs: [usb])
+        XCTAssertFalse(discovery.shouldActivate(usbOutput, hasUSBInput: false, sessionActive: true))
+        XCTAssertFalse(discovery.shouldActivate(usbOutput, hasUSBInput: true, sessionActive: false))
+        XCTAssertTrue(discovery.shouldActivate(usbOutput, hasUSBInput: false, sessionActive: false))
+    }
+
     func testPermissionPromptNeedsUSBAndForegroundAndRunsOnlyOnce() {
         XCTAssertEqual(USBRecordPermission.undetermined.action(hasUSB: false, foreground: true, requested: false), .waitForUSB)
         XCTAssertEqual(USBRecordPermission.undetermined.action(hasUSB: true, foreground: false, requested: false), .waitForPermission)
