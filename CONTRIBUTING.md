@@ -23,7 +23,7 @@ Use a signing team with access to the device. Put the Auto Guitar Rig Twin CLEAN
 scripts/build-private-device.sh <physical-iPad-id>
 ```
 
-The script checks the capture hash, signs the Debug build, and installs it. Connect the guitar to the USB interface and route monitoring through the interface. Twin runs locally after installation. BareAmp requests microphone access with the message in [Config/Info.plist](Config/Info.plist) and enables background audio so the guitar can keep playing alongside a backing track. See the [iPad layout](Design/BareAmp-iPad.png) for the control positions.
+The script checks the capture hash, signs the Debug build, and installs it. Connect the guitar to the USB interface and route monitoring through the interface. Twin runs locally after installation. BareAmp requests microphone access with the message in [Config/Info.plist](Config/Info.plist) and enables background audio so the guitar can keep playing alongside a backing track. See the [iPad layout](Design/BareAmp-iPad.svg) for the control positions.
 
 ## Check distribution assets
 
