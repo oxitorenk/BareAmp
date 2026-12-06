@@ -45,7 +45,7 @@ struct AmpCatalog {
 
     static func production() throws -> AmpCatalog {
         try AmpCatalog(amps: [
-            .twin
+            .twin, Lead5150.definition
         ])
     }
 

@@ -1,0 +1,16 @@
+[
+  {
+    "source": "Twin/twin-clean.nam",
+    "resource": "twin-reverb-65/twin-clean.nam",
+    "obsoleteResources": ["twin/twin-clean.nam"],
+    "variant": "Auto Guitar Rig A2 Default CLEAN SM57 (756222)",
+    "sha256": "72f5bbb3c92ded38f2306c4888f1d4128ac391d7f4cc1dab24f3ccad8310ba7a"
+  },
+  {
+    "source": "5150/5150-mxr-mesa-sm58.nam",
+    "resource": "5150-lead/5150-mxr-mesa-sm58.nam",
+    "obsoleteResources": [],
+    "variant": "Full Rig Peavey 5150 MXR Mesa OS SM58, A2 Default (418391)",
+    "sha256": "bc965b2350377f9b9fd7478432dfba36b1d3763130be75f0fc4071ff86dc6c43"
+  }
+]

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct TwinCabinetFrame: View {
+struct CabinetFrame: View {
     let seam: CGFloat
     let scale: CGFloat
 

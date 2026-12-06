@@ -33,6 +33,7 @@ struct TwinFaceplate: View {
                             finishEdit: rig.finishParameterEdit
                         ))
                     }
+                    .frame(height: amp.fillsCabinet ? height : nil)
                     .frame(minHeight: height)
 
                 }

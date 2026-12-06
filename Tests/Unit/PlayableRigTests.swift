@@ -168,6 +168,22 @@ final class PlayableRigTests: XCTestCase {
         print("Twin neutral max error: \(neutralError), Output scaling max error: \(outputError), Level RMS-matched difference: \(rmsShapeDifference)")
     }
 
+    func testPrivate5150NeutralMatchesDirectNAMInBothChannels() async throws {
+        let lead = Lead5150.definition
+        guard let model = AmpModelResource.url(for: lead, path: "5150-mxr-mesa-sm58.nam") else {
+            throw XCTSkip("Run with the private Debug capture to exercise 5150 Lead.")
+        }
+        let nam = try XCTUnwrap(lead.blocks.first)
+        let direct = AmpDefinition(id: "nam-reference", name: "NAM reference", blocks: [nam], panel: .standard([]))
+        let reference = try await render(definition: direct, values: [:], at: 48_000, channel: 1, model: model).left
+        let actual = try await render(definition: lead, values: [:], at: 48_000, channel: 1, model: model)
+        XCTAssertGreaterThan(reference.map(abs).max() ?? 0, 0.01)
+        for channel in [actual.left, actual.right] {
+            XCTAssertEqual(channel.count, reference.count)
+            XCTAssertLessThanOrEqual(zip(channel, reference).map { abs($0 - $1) }.max() ?? 1, 1e-6)
+        }
+    }
+
     func testPrivateTwinChangesTheSignalAndFeedsBothOutputs() async throws {
         let twin = AmpDefinition.twin
         let model = AmpModelResource.url(for: twin, path: "twin-clean.nam")
@@ -278,7 +294,7 @@ final class PlayableRigTests: XCTestCase {
         frames: AVAudioFrameCount = 4_096, impulse: Bool = false, instrument: [Float]? = nil,
         globals: GlobalSettings = GlobalSettings(), cabinetBundle: Bundle? = nil,
         afterFirstSlice: ((AmpRuntime, USBInputGraph) -> Void)? = nil
-    ) async throws -> (left: [Float], selectedInput: [Float]) {
+    ) async throws -> (left: [Float], right: [Float], selectedInput: [Float]) {
         let stereo = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
         let mono = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
         let runtime = try await AmpRuntime.prepare(
@@ -318,6 +334,7 @@ final class PlayableRigTests: XCTestCase {
         player.play(at: AVAudioTime(sampleTime: 0, atRate: rate))
         let output = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: 512))
         var left: [Float] = []
+        var right: [Float] = []
         while left.count < frames {
             let count = min(512, frames - AVAudioFrameCount(left.count))
             guard try engine.renderOffline(count, to: output) == .success, output.frameLength == count else {
@@ -329,10 +346,11 @@ final class PlayableRigTests: XCTestCase {
                 XCTAssertTrue(samples[0][index].isFinite)
                 XCTAssertEqual(samples[0][index], samples[1][index], accuracy: 0.0001)
                 left.append(samples[0][index])
+                right.append(samples[1][index])
             }
             if left.count == 512 { afterFirstSlice?(runtime, graph) }
         }
-        return (left, Array(UnsafeBufferPointer(start: source[channel - 1], count: Int(frames))))
+        return (left, right, Array(UnsafeBufferPointer(start: source[channel - 1], count: Int(frames))))
     }
 
     private func magnitude(_ signal: ArraySlice<Float>, frequency: Double, rate: Double) -> Double {

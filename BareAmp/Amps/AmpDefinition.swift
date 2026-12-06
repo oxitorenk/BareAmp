@@ -5,6 +5,8 @@ struct AmpDefinition {
     let name: String
     let blocks: [BlockDefinition]
     let panel: AmpPanel
+    var fillsCabinet = false
+    var localModelPath: String? = nil
 
     func parameter(at address: ParameterAddress) -> ParameterDefinition? {
         blocks.first { $0.id == address.blockID }?.kind.parameters[address.parameterID]
