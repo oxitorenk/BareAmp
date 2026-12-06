@@ -2,56 +2,55 @@
 set -euo pipefail
 
 private_root="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/PrivateAssets"
-private_directory="$private_root/twin-reverb-65"
-destination="$private_directory/twin-clean.nam"
-# An incremental public build can reuse a Debug bundle under either catalog ID.
-for model in "$destination" "$private_root/twin/twin-clean.nam"; do
-    if [[ -e "$model" || -L "$model" ]]; then
-        unlink "$model"
-    fi
-done
-
-# Keep unrelated files and nonempty directories in the bundle.
-for directory in "$private_directory" "$private_root/twin" "$private_root"; do
-    rmdir "$directory" 2>/dev/null || true
-done
-
-[[ ${CONFIGURATION:-} == Debug && ${ACTION:-} == build &&
-   ${DEPLOYMENT_LOCATION:-NO} == NO && -z ${CI:-} ]] || exit 0
-case "${BAREAMP_PRIVATE_TWIN:-}" in
-    ''|YES) ;;
-    NO) exit 0 ;;
-    *)
-        echo 'error: BAREAMP_PRIVATE_TWIN must be empty, YES or NO.' >&2
-        exit 1
-        ;;
-esac
-
-source_file="${SRCROOT:?}/LocalAssets/Twin/twin-clean.nam"
-if [[ ! -e "$source_file" && ! -L "$source_file" ]]; then
-    echo 'Twin Clean model unavailable. Add LocalAssets/Twin/twin-clean.nam and rebuild.'
-    exit 0
+eligible=NO
+if [[ ${CONFIGURATION:-} == Debug && ${ACTION:-} == build &&
+      ${DEPLOYMENT_LOCATION:-NO} == NO && -z ${CI:-} ]]; then
+    eligible=YES
 fi
 
-python3 - "$source_file" "$destination" <<'PY'
+python3 - "${SRCROOT:?}" "$private_root" "$eligible" "${BAREAMP_PRIVATE_TWIN:-}" <<'PY'
 import hashlib
+import json
 import sys
 from pathlib import Path
 
-source, destination = map(Path, sys.argv[1:])
-expected = "72f5bbb3c92ded38f2306c4888f1d4128ac391d7f4cc1dab24f3ccad8310ba7a"
-hint = f"{source}: expected Auto Guitar Rig A2 Default CLEAN SM57 (756222), SHA-256 {expected}"
+root, private_root = map(Path, sys.argv[1:3])
+eligible, mode = sys.argv[3:]
+models = json.loads((root / "Config/PrivateModels.json").read_text())
+for model in models:
+    for relative in [model["resource"], *model["obsoleteResources"]]:
+        destination = private_root / relative
+        destination.unlink(missing_ok=True)
+        try:
+            destination.parent.rmdir()
+        except OSError:
+            pass
 try:
-    data = source.read_bytes()
-except OSError as error:
-    sys.exit(f"error: {hint}. Cannot read model: {error}")
-digest = hashlib.sha256(data).hexdigest()
-if digest != expected:
-    sys.exit(f"error: {hint}. Found SHA-256 {digest}.")
+    private_root.rmdir()
+except OSError:
+    pass
 
-destination.parent.mkdir(parents=True, exist_ok=True)
-destination.write_bytes(data)
-print("Auto Guitar Rig Twin CLEAN SM57 private model")
-print("Architecture SlimmableContainer (A2-Lite and A2-Full WaveNet), sample rate 48000 Hz")
-print(f"SHA-256 {digest}")
+if eligible != "YES" or mode == "NO":
+    raise SystemExit(0)
+if mode not in ("", "YES"):
+    sys.exit("error: BAREAMP_PRIVATE_TWIN must be empty, YES or NO.")
+
+verified = []
+for model in models:
+    source = root / "LocalAssets" / model["source"]
+    if not source.exists() and not source.is_symlink():
+        continue
+    hint = f"{source}: expected {model['variant']}, SHA-256 {model['sha256']}"
+    try:
+        data = source.read_bytes()
+    except OSError as error:
+        sys.exit(f"error: {hint}. Cannot read model: {error}")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != model["sha256"]:
+        sys.exit(f"error: {hint}. Found SHA-256 {digest}.")
+    verified.append((private_root / model["resource"], data))
+
+for destination, data in verified:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
 PY

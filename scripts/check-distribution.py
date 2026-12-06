@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_TWIN = "72f5bbb3c92ded38f2306c4888f1d4128ac391d7f4cc1dab24f3ccad8310ba7a"
+PRIVATE_MODELS = {model["sha256"] for model in json.loads((ROOT / "Config/PrivateModels.json").read_text())}
 ASSET_SUFFIXES = {".nam", ".wav", ".aif", ".aiff", ".caf", ".mp3", ".flac", ".m4a"}
 PRIVATE_PATHS = {"LocalAssets", "PrivateAssets", "LocalSigning.xcconfig"}
 SENSITIVE_SUFFIXES = {".p12", ".p8", ".key", ".mobileprovision", ".xcresult", ".trace", ".log", ".zip", ".ipa"}
@@ -41,8 +41,8 @@ def check(root, channel):
 
         data = file.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        if digest == PRIVATE_TWIN:
-            raise ValueError(f"Private Twin capture in {channel}: {relative}")
+        if digest in PRIVATE_MODELS:
+            raise ValueError(f"Private NAM capture in {channel}: {relative}")
         header = data[:8192].lstrip()
         wave = data[:4] in {b"RIFF", b"RF64"} and data[8:12] == b"WAVE"
         nam = header.startswith(b"{") and b'"architecture"' in header and b'"weights"' in header

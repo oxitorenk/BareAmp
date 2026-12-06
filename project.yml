@@ -1,6 +1,6 @@
 name: BareAmp
 options:
-  preGenCommand: mkdir -p LocalAssets/Twin && python3 scripts/prepare-nam.py
+  preGenCommand: mkdir -p LocalAssets/Twin LocalAssets/5150 && python3 scripts/prepare-nam.py
   deploymentTarget:
     iOS: "17.0"
 configs:
@@ -40,7 +40,7 @@ targets:
         script: 'python3 "$SRCROOT/scripts/stage-amp-assets.py"'
         basedOnDependencyAnalysis: false
         showEnvVars: false
-      - name: Stage private Twin model
+      - name: Stage private NAM models
         script: '"$SRCROOT/scripts/stage-private-twin.sh"'
         basedOnDependencyAnalysis: false
         showEnvVars: false
