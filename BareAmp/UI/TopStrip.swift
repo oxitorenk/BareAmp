@@ -14,6 +14,7 @@ struct TopStrip: View {
         ZStack(alignment: .topLeading) {
             Color(rgb: 0x222420)
             let knobY = compact ? 188 : height * 0.6
+            let ampSelectorY = compact ? 37 : height * 0.51
             let headingY = compact ? 125 : height * 0.19
             let inputX = compact ? width * 0.22 : width * 111 / 1194
             let gateX = compact ? width * 0.5 : width * 247 / 1194
@@ -23,8 +24,8 @@ struct TopStrip: View {
             GlobalKnobControl(rig: rig, kind: .input, scale: scale).position(x: inputX, y: knobY)
             heading("Gate").position(x: gateX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .gate, scale: scale).position(x: gateX, y: knobY)
-            ampSelector.position(x: width / 2, y: compact ? 37 : height * 0.51)
-            tunerButton.position(x: compact ? width / 2 : width * 0.805, y: compact ? 81 : headingY)
+            ampSelector.position(x: width / 2, y: ampSelectorY)
+            tunerButton.position(x: compact ? width / 2 : width * 0.78, y: compact ? 81 : ampSelectorY)
             heading("Output").position(x: outputX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .output, scale: scale).position(x: outputX, y: knobY)
 

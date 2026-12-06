@@ -11,6 +11,12 @@ final class TunerTests: XCTestCase {
         let open = app.buttons["tuner-open"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         XCTAssertEqual(open.label, "Tuner")
+        let amp = app.buttons["amp-menu"]
+        let nextAmp = app.buttons["amp-right"]
+        let output = app.descendants(matching: .any)["knob-output"].firstMatch
+        XCTAssertEqual(open.frame.midY, amp.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(open.frame.minX, nextAmp.frame.maxX)
+        XCTAssertLessThan(open.frame.maxX, output.frame.minX)
         capture("Tuner button")
         open.tap()
         let close = app.buttons["tuner-close"]
