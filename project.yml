@@ -86,6 +86,8 @@ targets:
           - EIGEN_DONT_PARALLELIZE
           - EIGEN_NO_DEBUG
         HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/.build/NativeSources/CycfiQ-b813c798bd0c12e02c7b8f0abe4944fb17cb8458/q_lib/include
+          - $(SRCROOT)/.build/NativeSources/CycfiInfra-62a88cab2278ac843765c986edfd4d7393ae3db2/include
           - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/NAM
           - $(SRCROOT)/.build/NativeSources/NAM-d3189ed482ded880c128bf312941266c4fa5ceec/Dependencies/nlohmann
           - $(SRCROOT)/.build/NativeSources/AudioDSPTools-0827c6c2fc0deced568536142ea86f189e0b98a1/dsp

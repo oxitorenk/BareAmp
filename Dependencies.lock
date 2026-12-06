@@ -3,6 +3,82 @@
   "scope": "Pins and notices for active and planned integrations. Each integration records its actual imported files and modifications here.",
   "sources": [
     {
+      "name": "Cycfi q",
+      "upstream": "https://github.com/cycfi/q",
+      "commit": "b813c798bd0c12e02c7b8f0abe4944fb17cb8458",
+      "usedPaths": [
+        "q_lib/include/q/detail/count_bits.hpp",
+        "q_lib/include/q/detail/db_table.hpp",
+        "q_lib/include/q/detail/fast_math.hpp",
+        "q_lib/include/q/detail/init_store.hpp",
+        "q_lib/include/q/detail/sin_table.hpp",
+        "q_lib/include/q/detail/table_lookup.hpp",
+        "q_lib/include/q/fx/biquad.hpp",
+        "q_lib/include/q/fx/clip.hpp",
+        "q_lib/include/q/fx/delay.hpp",
+        "q_lib/include/q/fx/differentiator.hpp",
+        "q_lib/include/q/fx/dynamic.hpp",
+        "q_lib/include/q/fx/envelope.hpp",
+        "q_lib/include/q/fx/lowpass.hpp",
+        "q_lib/include/q/fx/median.hpp",
+        "q_lib/include/q/fx/moving_average.hpp",
+        "q_lib/include/q/fx/moving_sum.hpp",
+        "q_lib/include/q/fx/noise_gate.hpp",
+        "q_lib/include/q/fx/onset_gate.hpp",
+        "q_lib/include/q/fx/signal_conditioner.hpp",
+        "q_lib/include/q/fx/svf.hpp",
+        "q_lib/include/q/pitch/bacf_period_detector.hpp",
+        "q_lib/include/q/pitch/pitch_detector.hpp",
+        "q_lib/include/q/support/base.hpp",
+        "q_lib/include/q/support/basic_concepts.hpp",
+        "q_lib/include/q/support/bypassable.hpp",
+        "q_lib/include/q/support/decibel.hpp",
+        "q_lib/include/q/support/duration.hpp",
+        "q_lib/include/q/support/frequency.hpp",
+        "q_lib/include/q/support/frequency_impl.hpp",
+        "q_lib/include/q/support/literals.hpp",
+        "q_lib/include/q/support/period.hpp",
+        "q_lib/include/q/support/phase.hpp",
+        "q_lib/include/q/support/unit.hpp",
+        "q_lib/include/q/utility/bitset.hpp",
+        "q_lib/include/q/utility/bitstream_acf.hpp",
+        "q_lib/include/q/utility/fractional_ring_buffer.hpp",
+        "q_lib/include/q/utility/interpolation.hpp",
+        "q_lib/include/q/utility/interpolation_primitives.hpp",
+        "q_lib/include/q/utility/ring_buffer.hpp",
+        "q_lib/include/q/utility/zero_crossing_collector.hpp"
+      ],
+      "archive": {
+        "url": "https://codeload.github.com/cycfi/q/tar.gz/b813c798bd0c12e02c7b8f0abe4944fb17cb8458",
+        "sha256": "eb626c8f3ff6793aca0f0c7594ebc0b0928c0993d107715d2695e4b4ac39463e"
+      },
+      "license": "MIT",
+      "notices": [
+        "Cycfi-Q-MIT.txt"
+      ],
+      "localModifications": [],
+      "notes": "Header-only tuner detector dependencies. No upstream I/O, audio, examples or tests."
+    },
+    {
+      "name": "Cycfi infra",
+      "upstream": "https://github.com/cycfi/infra",
+      "commit": "62a88cab2278ac843765c986edfd4d7393ae3db2",
+      "usedPaths": [
+        "include/infra/assert.hpp",
+        "include/infra/support.hpp"
+      ],
+      "archive": {
+        "url": "https://codeload.github.com/cycfi/infra/tar.gz/62a88cab2278ac843765c986edfd4d7393ae3db2",
+        "sha256": "15ad6c04dc7b2eb06e7a6ab3d80e460dd82276a09a1a6db8be438af52a493e47"
+      },
+      "license": "MIT",
+      "notices": [
+        "Cycfi-infra-MIT.txt"
+      ],
+      "localModifications": [],
+      "notes": "Header-only tuner detector dependencies. No upstream I/O, audio, examples or tests."
+    },
+    {
       "name": "AudioKit",
       "upstream": "https://github.com/AudioKit/AudioKit",
       "commit": "c358c15fdcdd0e78c4b4988f5c532c7cfb5c2eeb",
