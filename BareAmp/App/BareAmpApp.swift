@@ -110,21 +110,17 @@ private struct RigRootView: View {
         }
         #if DEBUG
         .overlay(alignment: .topTrailing) {
-            if TopStripFixture.current?.allowsRouteEvents == true {
-                VStack {
-                    Button("Next test route") {
-                        NotificationCenter.default.post(name: TopStripFixture.routeEvent, object: nil)
-                    }
-                    .accessibilityIdentifier("fixture-next-route")
-                    if TopStripFixture.current == .tuner {
-                        Button("Next test reading") {
-                            NotificationCenter.default.post(name: TopStripFixture.tunerEvent, object: nil)
-                        }
-                        .accessibilityIdentifier("fixture-next-reading")
-                    }
+            if TopStripFixture.current == .tuner {
+                VStack(spacing: 0) {
+                    tunerFixtureButton("Next test route", id: "fixture-next-route", event: TopStripFixture.routeEvent)
+                    tunerFixtureButton("Next test reading", id: "fixture-next-reading", event: TopStripFixture.tunerEvent)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(TopStripFixture.current == .tuner ? Color.clear : Color.accentColor)
+                .padding(8)
+            } else if TopStripFixture.current?.allowsRouteEvents == true {
+                Button("Next test route") {
+                    NotificationCenter.default.post(name: TopStripFixture.routeEvent, object: nil)
+                }
+                .accessibilityIdentifier("fixture-next-route")
                 .padding(8)
             }
         }
@@ -149,6 +145,21 @@ private struct RigRootView: View {
             }
         }
     }
+
+    #if DEBUG
+    private func tunerFixtureButton(_ label: String, id: String, event: Notification.Name) -> some View {
+        Button {
+            NotificationCenter.default.post(name: event, object: nil)
+        } label: {
+            Color.clear
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+    #endif
 
     private var rigView: some View {
         GeometryReader { geometry in
