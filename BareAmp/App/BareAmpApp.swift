@@ -166,26 +166,32 @@ private struct RigRootView: View {
             let width = geometry.size.width
             let top = TopStrip(rig: rig, width: width, inputFocused: $inputFocused, tunerFocused: $tunerFocused)
             let scale = width / 1194
+            let framed = rig.selectedAmp?.id == AmpDefinition.twinID
             let grille = 137 * scale
             let footer = max(16, 49 * scale - geometry.safeAreaInsets.bottom)
             let face = max(300, geometry.size.height - top.height - grille - footer)
             ScrollView {
                 VStack(spacing: 0) {
                     top
-                    TwinFaceplate(rig: rig, width: width, height: face)
-                        .overlay(alignment: .topLeading) {
-                            if case .active = rig.state, let error = rig.ampSwitchError {
-                                Text(error)
-                                    .font(.callout)
-                                    .padding(10)
-                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                                    .padding(.horizontal, 20)
-                                    .padding(.top, 10)
-                                    .accessibilityIdentifier("amp-switch-error")
+                    VStack(spacing: 0) {
+                        TwinFaceplate(rig: rig, width: width, height: face, inset: framed ? 40 * scale : 0)
+                            .overlay(alignment: .topLeading) {
+                                if case .active = rig.state, let error = rig.ampSwitchError {
+                                    Text(error)
+                                        .font(.callout)
+                                        .padding(10)
+                                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                                        .padding(.horizontal, 20)
+                                        .padding(.top, 10)
+                                        .accessibilityIdentifier("amp-switch-error")
+                                }
                             }
-                        }
-                    SilverGrille(scale: max(0.55, scale))
-                        .frame(height: grille)
+                        SilverGrille(scale: max(0.55, scale))
+                            .frame(height: grille + (framed ? 40 * scale : 0))
+                    }
+                    .overlay {
+                        if framed { TwinCabinetFrame(seam: face - 40 * scale, scale: scale) }
+                    }
                     Color(rgb: 0x23251f).frame(height: footer)
                 }
                 .frame(minHeight: geometry.size.height, alignment: .top)
