@@ -62,6 +62,8 @@ fastlane/screenshots/**/*.png
 fastlane/test_output
 
 # BareAmp generated project and local inputs
+.DS_Store
+/BareAmp [0-9]*.xcodeproj/
 /BareAmp.xcodeproj/*
 !/BareAmp.xcodeproj/project.xcworkspace/
 /BareAmp.xcodeproj/project.xcworkspace/*
