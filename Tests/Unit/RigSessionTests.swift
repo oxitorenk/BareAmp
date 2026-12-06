@@ -329,6 +329,35 @@ final class RigSessionTests: XCTestCase {
         XCTAssertNil(rig.ampSwitchError)
     }
 
+    func testTunerIsTransientAndClosesForABlockerOrBackground() async throws {
+        let (rig, host, store) = try makeRig()
+        rig.start()
+        rig.openTuner()
+        XCTAssertFalse(rig.tunerOpen)
+        host.emit(.active(route("interface-a", channel: 1)))
+        rig.openTuner()
+        XCTAssertTrue(rig.tunerOpen)
+        XCTAssertFalse(rig.tunerMuted)
+        XCTAssertNil(rig.tunerReading)
+        rig.toggleTunerMute()
+        XCTAssertTrue(rig.tunerMuted)
+        host.emit(.waitingForUSB)
+        XCTAssertFalse(rig.tunerOpen)
+        XCTAssertFalse(rig.tunerMuted)
+        XCTAssertNil(rig.tunerReading)
+        XCTAssertEqual(rig.audioBlocker, .connection)
+        host.emit(.active(route("interface-a", channel: 1)))
+        XCTAssertFalse(rig.tunerOpen)
+        rig.openTuner()
+        XCTAssertFalse(rig.tunerMuted)
+        rig.toggleTunerMute()
+        rig.appDidEnterBackground()
+        XCTAssertFalse(rig.tunerOpen)
+        XCTAssertFalse(rig.tunerMuted)
+        XCTAssertEqual(host.tunerCommands, ["open", "mute", "close", "open", "mute", "close"])
+        XCTAssertEqual(store.load().globals, GlobalSettings())
+    }
+
     func testSoundTaperAndIndependentGateSettings() throws {
         XCTAssertEqual(BlockKind.levelGain(for: 0), 0)
         XCTAssertEqual(BlockKind.levelGain(for: 2.5), 0.25)
@@ -387,6 +416,7 @@ private final class TestAudioHost: AudioHosting {
     var starts: [RigAudioConfiguration] = []
     var selectedInputs: [USBInputSelection] = []
     var retries = 0
+    var tunerCommands: [String] = []
     var appliedCount = 0
     var foregroundEvents = 0
     var activeAmpID: String?
@@ -406,6 +436,9 @@ private final class TestAudioHost: AudioHosting {
     }
 
     func retryAudio() { retries += 1 }
+    func setTuner(open: Bool, muted: Bool) {
+        tunerCommands.append(open ? (muted ? "mute" : "open") : "close")
+    }
     func selectInputChannel(_ selection: USBInputSelection) { selectedInputs.append(selection) }
     func apply(_ change: RigAudioChange) { appliedCount += 1 }
     func appDidBecomeActive() { foregroundEvents += 1 }

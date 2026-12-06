@@ -51,6 +51,9 @@ protocol AudioHosting: AnyObject {
     var inputLevel: Double { get }
     var outputLevel: Double { get }
 
+    var tunerReading: TunerReading? { get }
+    func setTuner(open: Bool, muted: Bool)
+
     func start(configuration: RigAudioConfiguration)
     func retryAudio()
     /// Keep the previous rig until this operation succeeds. Check cancellation before committing a replacement.
@@ -58,4 +61,9 @@ protocol AudioHosting: AnyObject {
     func selectInputChannel(_ selection: USBInputSelection)
     func apply(_ change: RigAudioChange)
     func appDidBecomeActive()
+}
+
+extension AudioHosting {
+    var tunerReading: TunerReading? { nil }
+    func setTuner(open: Bool, muted: Bool) {}
 }

@@ -17,6 +17,8 @@ final class AudioHost: AudioHosting {
     private var engine: AVAudioEngine { audioKit.avEngine }
     private let graphs = RigGraphCoordinator<USBInputGraph>()
     private var liveContext: USBContext?
+    private var tunerOpen = false
+    private var tunerMuted = false
     private var routeTask: Task<Void, Never>?
     private var lastObservation: RouteObservation?
     private var permissionRequested = false
@@ -91,6 +93,19 @@ final class AudioHost: AudioHosting {
 
     var inputLevel: Double { meterLevel(graphs.current?.inputPeakDecibels) }
     var outputLevel: Double { meterLevel(graphs.current?.outputPeakDecibels) }
+
+    var tunerReading: TunerReading? {
+        guard tunerOpen, engine.isRunning, case .active = state else { return nil }
+        return graphs.current?.tunerReading
+    }
+
+    func setTuner(open: Bool, muted: Bool) {
+        tunerOpen = open
+        tunerMuted = open && muted
+        if case .active = state, liveContext != nil {
+            graphs.current?.setTuner(open: open, muted: tunerMuted)
+        }
+    }
 
     private func meterLevel(_ decibels: Float?) -> Double {
         guard engine.isRunning, case .active = state, let decibels else { return 0 }
@@ -359,11 +374,13 @@ final class AudioHost: AudioHosting {
 
     private func install(_ candidate: USBInputGraph, replacing previous: USBInputGraph?, in context: USBContext) throws {
         engine.stop()
+        previous?.setTuner(open: false, muted: false)
         previous?.disconnect(from: engine)
         do {
             try run(candidate, in: context)
         } catch {
             engine.stop()
+            candidate.setTuner(open: false, muted: false)
             candidate.disconnect(from: engine)
             if let previous, matches(context) {
                 do {
@@ -381,6 +398,7 @@ final class AudioHost: AudioHosting {
     private func run(_ graph: USBInputGraph, in context: USBContext) throws {
         guard matches(context) else { throw RouteChangedWhilePreparing() }
         if let globals = configuration?.globals { graph.apply(globals) }
+        graph.setTuner(open: tunerOpen, muted: tunerMuted)
         graph.connect(in: engine, source: engine.inputNode)
         engine.prepare()
         try graph.prepare(channel: context.route.selectedChannel)
@@ -440,7 +458,10 @@ final class AudioHost: AudioHosting {
 
     private func removeGraph() {
         engine.stop()
-        graphs.disconnect { $0.disconnect(from: engine) }
+        graphs.disconnect {
+            $0.setTuner(open: false, muted: false)
+            $0.disconnect(from: engine)
+        }
         liveContext = nil
     }
 

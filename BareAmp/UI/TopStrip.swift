@@ -4,16 +4,19 @@ struct TopStrip: View {
     @ObservedObject var rig: RigSession
     let width: CGFloat
     let inputFocused: AccessibilityFocusState<Bool>.Binding
+    let tunerFocused: AccessibilityFocusState<Bool>.Binding
 
-    private var compact: Bool { width < 600 }
+    private var compact: Bool { width < 900 }
     private var scale: CGFloat { min(1.15, max(0.75, width / 1194)) }
-    var height: CGFloat { compact ? 217 : max(170, 188 * scale) }
+    private var selectorHeight: CGFloat { max(44, 58.5 * scale) }
+    var height: CGFloat { compact ? 251 : max(170, 188 * scale) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color(rgb: 0x222420)
-            let knobY = compact ? 152 : height * 0.6
-            let headingY = compact ? 89 : height * 0.19
+            let knobY = compact ? 188 : height * 0.6
+            let ampSelectorY = compact ? 37 : height * 0.51
+            let headingY = compact ? 125 : height * 0.19
             let inputX = compact ? width * 0.22 : width * 111 / 1194
             let gateX = compact ? width * 0.5 : width * 247 / 1194
             let outputX = compact ? width * 0.78 : width * 1082 / 1194
@@ -22,7 +25,8 @@ struct TopStrip: View {
             GlobalKnobControl(rig: rig, kind: .input, scale: scale).position(x: inputX, y: knobY)
             heading("Gate").position(x: gateX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .gate, scale: scale).position(x: gateX, y: knobY)
-            ampSelector.position(x: width / 2, y: compact ? 37 : height * 0.51)
+            ampSelector.position(x: width / 2, y: ampSelectorY)
+            tunerButton.position(x: compact ? width / 2 : width * 0.78, y: compact ? 91 : ampSelectorY)
             heading("Output").position(x: outputX, y: headingY).accessibilityHidden(true)
             GlobalKnobControl(rig: rig, kind: .output, scale: scale).position(x: outputX, y: knobY)
 
@@ -41,6 +45,30 @@ struct TopStrip: View {
             Rectangle().fill(Color(rgb: 0x67685c)).frame(height: 1)
         }
         .environment(\.colorScheme, .dark)
+    }
+
+    private var tunerButton: some View {
+        Button(action: rig.openTuner) {
+            HStack(spacing: 6) {
+                TuningFork().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .frame(width: 16 * scale, height: 22 * scale)
+                    .accessibilityHidden(true)
+                Text("Tuner").font(.system(size: 18 * scale, weight: .medium))
+            }
+            .foregroundStyle(Color(rgb: 0xf1efe3))
+            .padding(.horizontal, 14 * scale)
+            .frame(width: 128 * scale, height: selectorHeight)
+            .background(Color(rgb: 0x41443a), in: RoundedRectangle(cornerRadius: 9 * scale))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9 * scale)
+                    .strokeBorder(Color(rgb: 0x626458))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!rig.canOpenTuner)
+        .accessibilityIdentifier("tuner-open")
+        .accessibilityFocused(tunerFocused)
     }
 
     @ViewBuilder
@@ -97,7 +125,7 @@ struct TopStrip: View {
                         ampTitle(amp.name, showsChevron: true)
                     }
                     .buttonStyle(.plain)
-                    .id(rig.audioBlocker != nil)
+                    .id(rig.audioBlocker != nil || rig.tunerOpen)
                     .accessibilityIdentifier("amp-menu")
                 } else {
                     ampTitle(amp.name, showsChevron: false)
@@ -124,7 +152,7 @@ struct TopStrip: View {
             .lineLimit(1)
             .minimumScaleFactor(0.55)
             .padding(.horizontal, showsChevron ? 27 * scale : 10 * scale)
-            .frame(width: min(365 * scale, width * (compact ? 0.64 : 0.33)), height: max(44, 58.5 * scale))
+            .frame(width: min(365 * scale, width * (compact ? 0.64 : 0.33)), height: selectorHeight)
             .background(Color(rgb: 0x41443d), in: RoundedRectangle(cornerRadius: 10 * scale))
             .overlay {
                 RoundedRectangle(cornerRadius: 10 * scale).strokeBorder(Color(rgb: 0x777a6d))
@@ -192,5 +220,26 @@ struct TopStrip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(level.formatted(.percent.precision(.fractionLength(0))))
+    }
+}
+
+private struct TuningFork: Shape {
+    func path(in rect: CGRect) -> Path {
+        let left = rect.width * 0.17
+        let right = rect.width * 0.83
+        let middle = rect.midX
+        let bend = rect.height * 0.44
+        var path = Path()
+        path.move(to: CGPoint(x: left, y: 1))
+        path.addLine(to: CGPoint(x: left, y: bend))
+        path.addQuadCurve(to: CGPoint(x: middle, y: rect.height * 0.63),
+                          control: CGPoint(x: left, y: rect.height * 0.63))
+        path.addQuadCurve(to: CGPoint(x: right, y: bend),
+                          control: CGPoint(x: right, y: rect.height * 0.63))
+        path.addLine(to: CGPoint(x: right, y: 1))
+        path.move(to: CGPoint(x: middle, y: rect.height * 0.63))
+        path.addLine(to: CGPoint(x: middle, y: rect.height - 3.5))
+        path.addEllipse(in: CGRect(x: middle - 1.2, y: rect.height - 3.5, width: 2.4, height: 2.4))
+        return path
     }
 }

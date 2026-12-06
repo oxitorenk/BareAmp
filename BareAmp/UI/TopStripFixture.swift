@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 enum TopStripFixture: String {
     case controls, failure, snapshot, oneInput, denied, interrupted, paused, missingModel
+    case tuner
     case activeSingle, waiting, transitions, retryFailure, missingSingle, failedCatalog, emptyCatalog
 
     static var current: Self? {
@@ -20,9 +21,10 @@ enum TopStripFixture: String {
         }
     }
 
+    static let tunerEvent = Notification.Name("BareAmp.FixtureTunerEvent")
     static let routeEvent = Notification.Name("BareAmp.FixtureRouteEvent")
 
-    var allowsRouteEvents: Bool { self == .transitions || self == .failure }
+    var allowsRouteEvents: Bool { self == .transitions || self == .failure || self == .tuner }
 
     func makeHost() -> any AudioHosting {
         FixtureAudioHost(fixture: self)
@@ -35,6 +37,10 @@ private final class FixtureAudioHost: AudioHosting {
     private let fixture: TopStripFixture
     private var routeEvent: AnyCancellable?
     private var channel = 1
+    private var tunerEvent: AnyCancellable?
+    private(set) var tunerReading: TunerReading?
+    private var tunerOpen = false
+    private var readingIndex = 0
 
     var stateUpdates: AnyPublisher<AudioHostState, Never> { $state.eraseToAnyPublisher() }
     var inputLevel: Double { fixture == .snapshot ? 0.42 : 0 }
@@ -46,6 +52,18 @@ private final class FixtureAudioHost: AudioHosting {
             routeEvent = NotificationCenter.default.publisher(for: TopStripFixture.routeEvent)
                 .sink { [weak self] _ in self?.advanceRoute() }
         }
+        if fixture == .tuner {
+            tunerEvent = NotificationCenter.default.publisher(for: TopStripFixture.tunerEvent)
+                .sink { [weak self] _ in self?.advanceTunerReading() }
+        }
+    }
+
+    func setTuner(open: Bool, muted: Bool) {
+        if open != tunerOpen {
+            tunerReading = nil
+            readingIndex = 0
+        }
+        tunerOpen = open
     }
 
     func start(configuration: RigAudioConfiguration) {
@@ -86,6 +104,13 @@ private final class FixtureAudioHost: AudioHosting {
 
     func apply(_ change: RigAudioChange) {}
     func appDidBecomeActive() {}
+
+    private func advanceTunerReading() {
+        guard tunerOpen else { return }
+        let readings: [Double?] = [-25, 0, 25, nil]
+        tunerReading = readings[readingIndex].map { TunerReading(midi: 40, cents: $0) }
+        readingIndex = (readingIndex + 1) % readings.count
+    }
 
     private func advanceRoute() {
         switch state {

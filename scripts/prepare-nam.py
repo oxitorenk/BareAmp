@@ -85,6 +85,13 @@ def main():
         )},
     )
 
+    for name, directory, header in (
+        ("Cycfi q", "CycfiQ", "q_lib/include/q/pitch/pitch_detector.hpp"),
+        ("Cycfi infra", "CycfiInfra", "include/infra/support.hpp"),
+    ):
+        entry = sources[name]
+        prepare(entry, directory, header, {PurePosixPath(path) for path in entry["usedPaths"]})
+
 
 if __name__ == "__main__":
     main()

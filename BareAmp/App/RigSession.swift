@@ -7,12 +7,16 @@ final class RigSession: ObservableObject {
     @Published private var settings: RigSettings
     @Published private(set) var state: AudioHostState = .waitingForUSB
     @Published private(set) var audioBlocker: AudioBlocker?
+    @Published private(set) var tunerOpen = false
+    @Published private(set) var tunerMuted = false
+    @Published private(set) var tunerReading: TunerReading?
     @Published private(set) var ampSwitchError: String?
     @Published private(set) var pendingAmpID: String?
 
     private let host: any AudioHosting
     private let store: SettingsStore
     private var stateSubscription: AnyCancellable?
+    private var tunerDisplayTask: Task<Void, Never>?
     private var selectionTask: Task<Void, Never>?
     private var selectionGeneration: UInt64 = 0
     private var didStart = false
@@ -31,6 +35,8 @@ final class RigSession: ObservableObject {
                 self.audioBlocker = next
             }
             self.state = update
+            if next != nil { self.closeTuner() }
+            else if case .preparing = update { self.tunerReading = nil }
         }
     }
 
@@ -49,6 +55,43 @@ final class RigSession: ObservableObject {
         startAudio()
     }
 
+    var canOpenTuner: Bool {
+        if case .active = state { return audioBlocker == nil }
+        return false
+    }
+
+    func openTuner() {
+        guard canOpenTuner, !tunerOpen else { return }
+        tunerReading = nil
+        tunerMuted = false
+        tunerOpen = true
+        host.setTuner(open: true, muted: false)
+        tunerDisplayTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(34))
+                guard !Task.isCancelled, let self, self.tunerOpen else { return }
+                let reading = self.host.tunerReading
+                if reading != self.tunerReading { self.tunerReading = reading }
+            }
+        }
+    }
+
+    func toggleTunerMute() {
+        guard tunerOpen, canOpenTuner else { return }
+        tunerMuted.toggle()
+        host.setTuner(open: true, muted: tunerMuted)
+    }
+
+    func closeTuner() {
+        guard tunerOpen else { return }
+        tunerDisplayTask?.cancel()
+        tunerDisplayTask = nil
+        host.setTuner(open: false, muted: false)
+        tunerReading = nil
+        tunerMuted = false
+        tunerOpen = false
+    }
+
     func retryAudio() {
         guard state.canRetry, audioBlocker?.action(hasAlternative: false) == .retry else { return }
         audioBlocker = .preparing
@@ -59,7 +102,7 @@ final class RigSession: ObservableObject {
         let originatingBlocker = audioBlocker
         if fromBlocker {
             guard case .model? = originatingBlocker, pendingAmpID == nil else { return }
-        } else if originatingBlocker != nil {
+        } else if originatingBlocker != nil || tunerOpen {
             return
         }
         guard let amp = catalog.amp(id: id) else { return }
@@ -92,7 +135,7 @@ final class RigSession: ObservableObject {
     }
 
     func selectInputChannel(_ channel: Int) {
-        guard case let .active(route) = state, channel > 0,
+        guard !tunerOpen, case let .active(route) = state, channel > 0,
               channel <= route.inputChannels, channel != route.selectedChannel else { return }
         let selection = USBInputSelection(portID: route.inputID, channel: channel)
         guard selection != settings.usbInput else { return }
@@ -124,6 +167,7 @@ final class RigSession: ObservableObject {
     }
 
     func appDidEnterBackground() {
+        closeTuner()
         store.save(settings)
     }
 

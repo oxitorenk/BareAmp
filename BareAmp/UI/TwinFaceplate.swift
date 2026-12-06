@@ -23,7 +23,7 @@ struct TwinFaceplate: View {
                                 return Binding(
                                     get: { rig.ampParameter(at: address) ?? value },
                                     set: {
-                                        if rig.audioBlocker == nil, rig.selectedAmp?.id == amp.id {
+                                        if rig.audioBlocker == nil && !rig.tunerOpen, rig.selectedAmp?.id == amp.id {
                                             rig.setAmpParameter(address, to: $0)
                                         }
                                     }
@@ -139,7 +139,7 @@ private struct FaceplateControl: View {
                 let binding = Binding(
                     get: { enabled },
                     set: { value in
-                        guard rig.audioBlocker == nil else { return }
+                        guard rig.audioBlocker == nil && !rig.tunerOpen else { return }
                         rig.setAmpParameter(address, to: .toggle(value))
                         rig.finishParameterEdit()
                     }
@@ -175,7 +175,7 @@ private struct FaceplateControl: View {
                                 return number
                             },
                             set: { value in
-                                if rig.audioBlocker == nil { rig.setAmpParameter(address, to: .number(value)) }
+                                if rig.audioBlocker == nil && !rig.tunerOpen { rig.setAmpParameter(address, to: .number(value)) }
                             }
                         ),
                         formatted: { definition.displayText(for: .number($0)) ?? "" },

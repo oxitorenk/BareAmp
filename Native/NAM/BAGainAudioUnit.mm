@@ -4,6 +4,8 @@
 #import <AVFoundation/AVFoundation.h>
 
 #include "NoiseGate.hpp"
+#include "TunerCapture.hpp"
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -15,6 +17,7 @@
 namespace {
 
 static_assert(std::atomic<float>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free);
 static_assert(std::atomic<uint64_t>::is_always_lock_free);
 
 constexpr uint64_t gateEnabledBit = 1ULL << 63;
@@ -58,15 +61,35 @@ struct GateRenderState {
     }
 };
 
+struct GainRamp {
+    float gain = 1;
+    float target = 1;
+    float step = 0;
+    AUAudioFrameCount remaining = 0;
+
+    void retarget(float next, AUAudioFrameCount frames)
+    {
+        if (target == next) return;
+        target = next;
+        remaining = frames;
+        step = (target - gain) / frames;
+    }
+
+    float advance()
+    {
+        if (remaining > 0) gain = --remaining == 0 ? target : gain + step;
+        return gain;
+    }
+};
+
 struct GainRenderState {
     std::array<std::vector<float>, 2> input, output;
     std::atomic<float> target{1};
     std::atomic<float> peak{0};
     GateRenderState gate;
-    float gain = 1;
-    float rampTarget = 1;
-    float step = 0;
-    AUAudioFrameCount remaining = 0;
+    std::unique_ptr<bareamp::TunerCapture> tuner;
+    std::atomic<bool> muted{false};
+    GainRamp trim, mute;
     AUAudioFrameCount rampFrames = 0;
     AUAudioFrameCount capacity = 0;
     UInt32 channels = 0;
@@ -130,6 +153,25 @@ bool supportsFormat(AVAudioFormat *format)
 - (float)targetGain { return _state.target.load(std::memory_order_relaxed); }
 - (void)setTargetGain:(float)gain { _state.target.store(gain, std::memory_order_relaxed); }
 
+- (BOOL)isMuted { return _state.muted.load(std::memory_order_relaxed); }
+- (void)setMuted:(BOOL)muted { _state.muted.store(muted, std::memory_order_relaxed); }
+
+// Configured once on the mono input instance before the engine connects it.
+- (void)prepareTunerCapture
+{
+    if (!_state.tuner) _state.tuner = std::make_unique<bareamp::TunerCapture>();
+}
+
+- (uint64_t)setTunerCaptureEnabled:(BOOL)enabled
+{
+    return _state.tuner ? _state.tuner->setEnabled(enabled) : 0;
+}
+
+- (int)readTunerSamples:(float *)samples capacity:(uint32_t)capacity session:(uint64_t)session
+{
+    return _state.tuner ? _state.tuner->pop(samples, capacity, session) : 0;
+}
+
 - (void)setGateEnabled:(BOOL)enabled thresholdDB:(float)thresholdDB
 {
     _state.gate.set(enabled, thresholdDB);
@@ -159,8 +201,9 @@ bool supportsFormat(AVAudioFormat *format)
     _state.gate.prepare(format.sampleRate);
     _state.capacity = self.maximumFramesToRender;
     _state.rampFrames = std::max(1L, std::lround(format.sampleRate * 0.01));
-    _state.gain = _state.rampTarget = self.targetGain;
-    _state.remaining = 0;
+    _state.trim = {self.targetGain, self.targetGain};
+    const float muteGain = self.isMuted ? 0 : 1;
+    _state.mute = {muteGain, muteGain};
     _state.peak.store(0, std::memory_order_relaxed);
     try {
         for (UInt32 channel = 0; channel < _state.channels; ++channel) {
@@ -210,20 +253,14 @@ bool supportsFormat(AVAudioFormat *format)
             destination[channel] = static_cast<float *>(out.mData);
         }
 
-        const float target = state->target.load(std::memory_order_relaxed);
-        if (target != state->rampTarget) {
-            state->rampTarget = target;
-            state->remaining = state->rampFrames;
-            state->step = (target - state->gain) / state->remaining;
-        }
+        state->trim.retarget(state->target.load(std::memory_order_relaxed), state->rampFrames);
+        state->mute.retarget(state->muted.load(std::memory_order_relaxed) ? 0 : 1, state->rampFrames);
 
         float peak = 0;
         for (AUAudioFrameCount frame = 0; frame < frames; ++frame) {
-            if (state->remaining > 0) {
-                state->gain = --state->remaining == 0 ? state->rampTarget : state->gain + state->step;
-            }
+            const float gain = state->trim.advance() * state->mute.advance();
             for (UInt32 channel = 0; channel < state->channels; ++channel) {
-                const float sample = silent ? 0 : source[channel][frame] * state->gain;
+                const float sample = silent || gain == 0 ? 0 : source[channel][frame] * gain;
                 destination[channel][frame] = sample;
                 peak = std::max(peak, std::abs(sample));
             }
@@ -234,6 +271,7 @@ bool supportsFormat(AVAudioFormat *format)
         const float previous = state->peak.load(std::memory_order_relaxed);
         state->peak.store(std::max(peak, previous * release), std::memory_order_relaxed);
         // The meter observes post-trim signal; only the samples sent to the amp are gated.
+        if (state->tuner) state->tuner->push(destination[0], frames);
         state->gate.process(destination, state->channels, frames);
         if (peak == 0) *flags |= kAudioUnitRenderAction_OutputIsSilence;
         else *flags &= ~kAudioUnitRenderAction_OutputIsSilence;

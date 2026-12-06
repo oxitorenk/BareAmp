@@ -16,6 +16,7 @@ final class USBInputGraph {
     private let outputTrim: AVAudioUnit
     private let inputGain: BAGainAudioUnit
     private let outputGain: BAGainAudioUnit
+    private let tuner: TunerMonitor
     private let inputFormat: AVAudioFormat
     private let inputMono: AVAudioFormat
     private let outputMono: AVAudioFormat
@@ -57,6 +58,7 @@ final class USBInputGraph {
         }
         self.inputGain = inputGain
         self.outputGain = outputGain
+        tuner = TunerMonitor(input: inputGain, rate: inputFormat.sampleRate)
         try Task.checkCancellation()
     }
 
@@ -113,6 +115,13 @@ final class USBInputGraph {
         case let .thresholdDB(value):
             inputGain.setGateEnabled(true, thresholdDB: Float(value))
         }
+    }
+
+    var tunerReading: TunerReading? { tuner.reading }
+
+    func setTuner(open: Bool, muted: Bool) {
+        tuner.setOpen(open)
+        outputGain.isMuted = open && muted
     }
 
     var inputPeakDecibels: Float { inputGain.peakDecibels }
