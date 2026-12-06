@@ -123,6 +123,8 @@ private struct RigRootView: View {
                         .accessibilityIdentifier("fixture-next-reading")
                     }
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(TopStripFixture.current == .tuner ? Color.clear : Color.accentColor)
                 .padding(8)
             }
         }
