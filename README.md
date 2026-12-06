@@ -1,20 +1,49 @@
-# BareAmp
+<h1 align="center">BareAmp</h1>
 
-BareAmp turns an iPad and a USB audio interface into a practice amp for guitar or bass. Plug your headphones into the interface and play along with a backing track from another app.
+<p align="center">
+  <img src="BareAmp/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="112" height="112" alt="BareAmp app icon">
+</p>
 
-| ’65 Twin Reverb | 5150 Lead | SVT Classic |
-| --- | --- | --- |
-| [![Twin panel with drive, amp and reverb controls](Design/Screenshots/twin-reverb.jpg)](Design/Screenshots/twin-reverb.jpg) | [![5150 panel with low, mid, high and reverb controls](Design/Screenshots/5150-lead.jpg)](Design/Screenshots/5150-lead.jpg) | [![SVT bass panel with volume and three EQ knobs](Design/Screenshots/svt-classic.jpg)](Design/Screenshots/svt-classic.jpg) |
+<p align="center">
+  <a href="#built-in-rigs">Rigs</a> ·
+  <a href="#set-up-a-rig">Setup</a> ·
+  <a href="#build-for-ipad">Build for iPad</a> ·
+  <a href="#develop-your-own-rig">Develop a rig</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="#license">License</a>
+</p>
 
-Tap the amp name or use the arrows to switch rigs. Each amp remembers its knob settings. The input and output levels, noise gate and tuner sit above the amp panel. Open the tuner and tap its speaker button to tune silently.
+<p align="center"><strong>Big amps for quiet rooms.</strong></p>
 
-## The amps
+BareAmp is a guitar and bass practice amp for iPad. Plug into a USB audio interface, listen on headphones and play along with a backing track from another app. Each rig remembers its knob settings. The tuner, gate and level controls sit above the amp panel.
 
-**’65 Twin Reverb.** Pick two strings together on a country lick and you can hear why players like the Twin clean. Auto Guitar Rig captured the Fender reissue and its two 12-inch speakers with an SM57. Try a little spring reverb, or kick on the TS-9 for a blues lead. [Fender’s country guitar guide](https://www.fender.com/articles/techniques/how-to-play-classic-country-on-guitar) · [TONE3000 capture][twin]
+## Built-in rigs
 
-**5150 Lead.** Peavey developed the original 5150 with Eddie Van Halen. For this rig, jpisoutoftune ran an MXR overdrive into the red channel and miked a Mesa 4×12 with an SM58. The boost is part of the capture. Try a low, palm-muted riff with the reverb at zero. [Peavey’s original 5150 manual](https://assets.peavey.com/literature/manuals/80302108.pdf) · [TONE3000 capture][lead]
+Choose a rig below and add its capture during [setup](#set-up-a-rig).
 
-**SVT Classic.** The original Ampeg SVT made its stage debut on the Rolling Stones’ 1969 US tour. BareAmp uses a capture of the later SVT Classic bass rig. Play an eighth-note line against a kick drum, then bring up Mid until you can hear the attack of each note. [Ampeg’s SVT history](https://ampeg.com/news/Ampeg-Celebrates-the-50th-Anniversary-of-the-Legendary-SVT-Bass-Amplifier.html) · [TONE3000 capture][svt]
+### ’65 Twin Reverb
+
+<img src="Design/Screenshots/twin-reverb.jpg" width="560" alt="Twin panel with TS-9 drive, three-band EQ and spring reverb">
+
+Bright, clean Fender tone from a Twin Reverb 2×12 miked with an SM57. Leave the drive off for country rhythm, or switch on the TS-9 for a blues lead.
+
+[TONE3000 capture by Auto Guitar Rig][twin] · [Fender ’65 Twin Reverb](https://www.fender.com/products/65-twin-reverb)
+
+### 5150 Lead
+
+<img src="Design/Screenshots/5150-lead.jpg" width="560" alt="5150 Lead panel with low, mid, high and reverb controls">
+
+Tight, high-gain rhythm guitar. The capture pairs the Peavey 5150’s red channel with an MXR overdrive and a Mesa 4×12, miked with an SM58. Try it on a palm-muted metal riff.
+
+[TONE3000 capture by jpisoutoftune][lead] · [Peavey 5150 manual](https://assets.peavey.com/literature/manuals/80302108.pdf)
+
+### SVT Classic
+
+<img src="Design/Screenshots/svt-classic.jpg" width="560" alt="SVT Classic bass panel with volume, bass, mid and treble controls">
+
+A full low end and a little growl from an Ampeg SVT-CL bass rig. Bring up the mids to hear the attack of a picked bass line against the drums.
+
+[Ampeg SVT capture on TONE3000][svt] · [Ampeg SVT history](https://ampeg.com/history/)
 
 ## Set up a rig
 
@@ -28,7 +57,7 @@ On the Mac, open the TONE3000 page for the rig you want and review the creator�
 | [5150 Lead · jpisoutoftune][lead] | Full Rig Peavey 5150 MXR Mesa OS SM58 - jp_is_out_of_tune (418391) | `LocalAssets/5150/5150-mxr-mesa-sm58.nam` |
 | [SVT Classic · TONE3000][svt] | Ampeg SVT - SM75 (379984) | `LocalAssets/SVT/svt-sm75.nam` |
 
-## Run on iPad
+## Build for iPad
 
 1. On a Mac with Xcode 27.2, XcodeGen and Python 3, run these commands from the repository root.
 
@@ -58,9 +87,19 @@ Run `shasum -a 256` followed by the file path from the setup table.
 
 </details>
 
-## Development
+## Develop your own rig
 
-The [contributor guide](CONTRIBUTING.md) covers simulator tests, Release builds and adding an amp. [British Crunch](BareAmp/Amps/british-crunch/SOURCE.md) is a Debug example for amp authors. It pairs a synthetic head with a separate cabinet impulse response.
+Start with [British Crunch](BareAmp/Amps/british-crunch). This Debug example pairs a synthetic amp head with a separate cabinet impulse response. Its [Swift definition](BareAmp/Amps/british-crunch/BritishCrunch.swift) shows how the Gain, Tone, Presence and Volume knobs connect to the signal chain.
+
+1. Create a folder in `BareAmp/Amps` named after your rig ID. Define the blocks in signal order and bind the panel controls to their parameters.
+2. Put your shareable NAM model in `PreviewAssets/`. For a head-only capture, add a mono cabinet WAV and a cabinet block after the amp. Record the asset sources and permissions in `SOURCE.md` and `LICENSE`.
+3. Add the definition to the controls catalog in [TopStripFixture.swift](BareAmp/UI/TopStripFixture.swift). Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme’s Run environment, launch the app and select your rig to preview its panel.
+
+The [amp authoring guide](CONTRIBUTING.md#add-an-amp) includes working definitions for both capture types and the steps for adding a rig to the production catalog.
+
+## Contributing
+
+For a bug or feature request, start with the [issue tracker](https://github.com/oxitorenk/BareAmp/issues). For audio bugs, include your iPad model, iPadOS version, USB interface and input channel. See the [contributor guide](CONTRIBUTING.md) for local tests and pull requests.
 
 ## License
 
