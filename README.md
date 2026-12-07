@@ -2,8 +2,7 @@
   <img src="BareAmp/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="112" height="112" alt="BareAmp app icon">
 </p>
 
-<h1 align="center">BareAmp</h1>
-<p align="center"><strong>Plug in. Play on.</strong></p>
+<h1 align="center">BareAmp<br><sub>Plug in. Play on.</sub></h1>
 
 <p align="center">
   <a href="#features">Features</a> ·
