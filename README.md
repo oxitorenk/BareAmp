@@ -22,10 +22,10 @@ BareAmp is a guitar and bass practice amp for iPad. Connect a USB audio interfac
 
 ## Features
 
-| Dial in a rig | Noise gate | Tune silently |
+| Three-band EQ | Noise gate | Chromatic tuner |
 | :---: | :---: | :---: |
-| <img src="Design/Screenshots/drive-detail.jpg" width="260" alt="Twin’s drive switch and knobs"> | <img src="Design/Screenshots/gate-detail.jpg" width="260" alt="Input meter and adjustable Gate knob"> | <img src="Design/Screenshots/tuner-detail.jpg" width="260" alt="Chromatic tuner on low E with the output muted"> |
-| Adjust the amp’s controls. Each rig remembers where you left its knobs. | Raise the threshold until the hiss drops away between notes. The setting carries across rigs. | Check your pitch at a glance. Tap the speaker to mute your instrument while you tune. |
+| <img src="Design/Screenshots/eq-detail.jpg" width="260" alt="Treble, Mid and Bass controls on the Twin"> | <img src="Design/Screenshots/gate-detail.jpg" width="260" alt="Input meter and adjustable Gate knob"> | <img src="Design/Screenshots/tuner-detail.jpg" width="260" alt="Chromatic tuner showing E with the pitch indicator centered"> |
+| Shape the lows, mids and highs independently. Each rig remembers its EQ settings. | Raise the threshold until the hiss drops away between notes. The setting carries across rigs. | Play a string to see its note. The indicator shows whether you’re flat, sharp or in tune. |
 
 ## Built-in rigs
 
