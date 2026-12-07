@@ -1,10 +1,11 @@
-<h1 align="center">BareAmp</h1>
-
 <p align="center">
   <img src="BareAmp/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="112" height="112" alt="BareAmp app icon">
 </p>
 
+<h1 align="center">BareAmp</h1>
+
 <p align="center">
+  <a href="#features">Features</a> ·
   <a href="#built-in-rigs">Rigs</a> ·
   <a href="#set-up-a-rig">Setup</a> ·
   <a href="#build-for-ipad">Build for iPad</a> ·
@@ -13,9 +14,22 @@
   <a href="#license">License</a>
 </p>
 
-<p align="center"><strong>Big amps for quiet rooms.</strong></p>
+<p align="center"><strong>Plug in. Your iPad is the amp.</strong></p>
 
-BareAmp is a guitar and bass practice amp for iPad. Plug into a USB audio interface, listen on headphones and play along with a backing track from another app. Each rig remembers its knob settings. The tuner, gate and level controls sit above the amp panel.
+BareAmp is a guitar and bass practice amp for iPad. Connect a USB audio interface and play through headphones alongside a backing track from another app.
+
+## Features
+
+<img src="Design/Screenshots/bareamp-demo.gif" width="760" alt="BareAmp’s input and output meters respond to a plucked riff as the drive changes, the tuner reads low E and the rig switches from Twin to 5150 to SVT.">
+
+An 18-second iPad simulator recording. A synthesized guitar and bass part feeds the meters and tuner as BareAmp switches rigs.
+
+| Dial in a rig | Tune silently |
+| --- | --- |
+| <img src="Design/Screenshots/drive-detail.jpg" width="330" alt="Twin’s TS-9 drive switch and Drive and Level knobs"> | <img src="Design/Screenshots/tuner-detail.jpg" width="330" alt="Chromatic tuner showing low E and the mute control"> |
+| Set the drive, EQ or reverb where the rig offers it. Switch amps and come back to the settings you left. | Read the note and how far it is from pitch. Tap the speaker to mute your instrument while you tune. |
+
+The top strip keeps the input trim, noise gate and output trim in the same place on every rig. Watch the two meters to check the signal going in and the level coming out.
 
 ## Built-in rigs
 
