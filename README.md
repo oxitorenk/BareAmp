@@ -14,7 +14,7 @@
   <a href="#license">License</a>
 </p>
 
-BareAmp is a guitar and bass practice amp for iPad. Connect a USB audio interface and play through headphones alongside a backing track from another app.
+BareAmp turns your iPad into a guitar or bass amp using Neural Amp Modeler (NAM) captures of real rigs. Plug into a USB audio interface, pick an amp and dial in your sound with the knobs on screen.
 
 <p align="center">
   <img src="Design/Screenshots/bareamp-demo.gif" width="760" alt="BareAmp’s input and output meters respond to a plucked riff as the drive changes, the tuner reads low E and the rig switches from Twin to 5150 to SVT.">
