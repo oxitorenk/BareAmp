@@ -13,17 +13,19 @@ scripts/test-sim.sh
 scripts/build-release.sh
 ```
 
-The first script generates the Xcode project, prepares the pinned native sources, and runs the simulator tests. The second builds the public Release configuration. The private Twin playback tests require the approved local capture. For changes that depend on USB routing, latency, or listening, record what you verified on an iPad separately from the simulator results.
+The first script generates the Xcode project, prepares the pinned native sources, and runs the simulator tests. The second builds the public Release configuration. The simulator script excludes private captures, so tests that need the Twin, 5150 or SVT model skip. To run those tests for a rig you have, follow the [capture setup](README.md#set-up-a-rig) and run Product → Test in Xcode with the Debug configuration. For changes that depend on USB routing, latency, or listening, record what you verified on an iPad separately from the simulator results.
 
-## Test Twin on an iPad
+## Test a rig on an iPad
 
-Use a signing team with access to the device. Put the Auto Guitar Rig Twin CLEAN SM57 capture in `LocalAssets/Twin/twin-clean.nam`, connect the iPad to the Mac, and copy its identifier from Xcode’s Devices and Simulators window.
+Choose a rig and put its capture in the matching folder under `LocalAssets/`. The [setup table](README.md#set-up-a-rig) lists the exact model and path for each rig. One verified capture is enough.
+
+For a command-line install, set `DEVELOPMENT_TEAM` to your signing team ID in `Config/LocalSigning.xcconfig`. Connect the iPad to the Mac and copy its identifier from Xcode’s Devices and Simulators window. Replace `YOUR_IPAD_ID` with that identifier.
 
 ```sh
-scripts/build-private-device.sh <physical-iPad-id>
+scripts/build-private-device.sh YOUR_IPAD_ID
 ```
 
-The script checks the capture hash, signs the Debug build, and installs it. Connect the guitar to the USB interface and route monitoring through the interface. Twin runs locally after installation. BareAmp requests microphone access with the message in [Config/Info.plist](Config/Info.plist) and enables background audio so the guitar can keep playing alongside a backing track. See the [iPad layout](Design/BareAmp-iPad.svg) for the control positions.
+The script builds and signs a personal Debug copy, verifies the bundled captures and installs it. Open BareAmp on the iPad, allow microphone access and select the rig you supplied. Connect your guitar or bass to the USB interface and monitor through its headphone output.
 
 ## Check distribution assets
 
