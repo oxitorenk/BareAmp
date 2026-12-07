@@ -3,6 +3,7 @@
 </p>
 
 <h1 align="center">BareAmp</h1>
+<p align="center"><strong>Plug in. Play on.</strong></p>
 
 <p align="center">
   <a href="#features">Features</a> ·
@@ -14,22 +15,18 @@
   <a href="#license">License</a>
 </p>
 
-<p align="center"><strong>Plug in. Your iPad is the amp.</strong></p>
-
 BareAmp is a guitar and bass practice amp for iPad. Connect a USB audio interface and play through headphones alongside a backing track from another app.
+
+<p align="center">
+  <img src="Design/Screenshots/bareamp-demo.gif" width="760" alt="BareAmp’s input and output meters respond to a plucked riff as the drive changes, the tuner reads low E and the rig switches from Twin to 5150 to SVT.">
+</p>
 
 ## Features
 
-<img src="Design/Screenshots/bareamp-demo.gif" width="760" alt="BareAmp’s input and output meters respond to a plucked riff as the drive changes, the tuner reads low E and the rig switches from Twin to 5150 to SVT.">
-
-An 18-second iPad simulator recording. A synthesized guitar and bass part feeds the meters and tuner as BareAmp switches rigs.
-
-| Dial in a rig | Tune silently |
-| --- | --- |
-| <img src="Design/Screenshots/drive-detail.jpg" width="330" alt="Twin’s TS-9 drive switch and Drive and Level knobs"> | <img src="Design/Screenshots/tuner-detail.jpg" width="330" alt="Chromatic tuner showing low E and the mute control"> |
-| Set the drive, EQ or reverb where the rig offers it. Switch amps and come back to the settings you left. | Read the note and how far it is from pitch. Tap the speaker to mute your instrument while you tune. |
-
-The top strip keeps the input trim, noise gate and output trim in the same place on every rig. Watch the two meters to check the signal going in and the level coming out.
+| Dial in a rig | Noise gate | Tune silently |
+| :---: | :---: | :---: |
+| <img src="Design/Screenshots/drive-detail.jpg" width="260" alt="Twin’s drive switch and knobs"> | <img src="Design/Screenshots/gate-detail.jpg" width="260" alt="Input meter and adjustable Gate knob"> | <img src="Design/Screenshots/tuner-detail.jpg" width="260" alt="Chromatic tuner on low E with the output muted"> |
+| Adjust the amp’s controls. Each rig remembers where you left its knobs. | Raise the threshold until the hiss drops away between notes. The setting carries across rigs. | Check your pitch at a glance. Tap the speaker to mute your instrument while you tune. |
 
 ## Built-in rigs
 
