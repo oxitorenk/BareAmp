@@ -103,7 +103,7 @@ Start with [British Crunch](BareAmp/Amps/british-crunch). This Debug example pai
 
 1. Create a folder in `BareAmp/Amps` named after your rig ID. Define the blocks in signal order and bind the panel controls to their parameters.
 2. Put your shareable NAM model in `PreviewAssets/`. For a head-only capture, add a mono cabinet WAV and a cabinet block after the amp. Record the asset sources and permissions in `SOURCE.md` and `LICENSE`.
-3. Add the definition to the controls catalog in [TopStripFixture.swift](BareAmp/UI/TopStripFixture.swift). Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme’s Run environment, launch the app and select your rig to preview its panel.
+3. Add the definition to the `default:` amp array in [TopStripFixture.swift](BareAmp/UI/TopStripFixture.swift). Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme’s Run environment, launch the app and select your rig to preview its panel.
 
 The [amp authoring guide](CONTRIBUTING.md#add-an-amp) includes working definitions for both capture types and the steps for adding a rig to the production catalog.
 

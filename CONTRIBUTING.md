@@ -39,7 +39,7 @@ Record each asset's repository or bundle path, SHA-256, license, and approval in
 
 Start from current `main` and use a branch name in lowercase `snake_case`. Keep the change focused and use short English commit messages such as `fix: restore the selected input`.
 
-Open the pull request against `main` with a short English title and an empty description. The repository owner handles the merge.
+Open the pull request against `main` with a short English title and a brief summary of the change and how you verified it. The repository owner handles the merge.
 
 ## Add an amp
 
@@ -109,7 +109,7 @@ enum ComboExample {
 
 ### Run the preview
 
-Add the definition you want to try, such as `Example.definition` or `ComboExample.definition`, to the amp array in `BareAmp/UI/TopStripFixture.swift`. Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme's run environment and select the amp from the shared menu. The fixture uses a simulated USB route and its own settings suite. `PlayableRigTests` renders the packaged assets through the audio graph.
+Add the definition you want to try, such as `Example.definition` or `ComboExample.definition`, to the `default:` amp array in `BareAmp/UI/TopStripFixture.swift`. Set `BAREAMP_TOP_STRIP_FIXTURE=controls` in the Debug scheme's run environment and select the amp from the shared menu. The fixture uses a simulated USB route and its own settings suite. `PlayableRigTests` renders the packaged assets through the audio graph.
 
 For a custom face, use `.custom` and get each control's binding through `AmpPanelBindings.parameter(address)`. Call `finishEdit()` at the end of a gesture to save the setting. The [British Crunch example](BareAmp/Amps/british-crunch) shows how its panel binds Gain, Tone, Presence, and Volume. Its [source notes](BareAmp/Amps/british-crunch/SOURCE.md) map those labels to the audio parameters.
 
